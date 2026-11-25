@@ -108,6 +108,7 @@ A case's content (summary, preconditions and steps) is versioned. Its title, pri
 - **Approving** a new version moves the case to that version in every **ACTIVE** plan, so the next results are against the new steps. LOCKED and ARCHIVED plans keep the version they had.
 - **Deprecate** retires a case without deleting it or its results. To see deprecated cases, turn on **Show deprecated** under the search box; open one and click **↺ Restore** to make it approved again.
 - **⧉ Duplicate** makes a new case from this one: a copy of its latest version and its custom-field values, in the same suite. The copy is always a draft, for you to edit and approve.
+- **Earlier versions:** click the version badge (`v3 APPROVED ▾`) for the list of versions, each with who made it and when, and who approved it. Pick one to read it: an amber banner says which version you're looking at, and nothing can be edited or approved until **Back to v3**. Custom fields aren't shown there, since they aren't versioned. **Show changes since v2** compares that version with the latest: added lines and steps in green, removed ones struck through in red, and changed steps marked, with the old text above the new. To review a draft before approving it, open the last approved version and show its changes.
 
 ### Custom fields
 

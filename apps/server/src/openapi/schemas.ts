@@ -257,6 +257,8 @@ export const SHARED_SCHEMAS: Schema[] = [
       preconditions: nullableStr(),
       author_id: str(),
       reviewer_id: nullableStr('Who approved it'),
+      author_name: nullableStr('Who made it: the username, or "<name> (API token)". Only in a case\'s list of versions.'),
+      reviewer_name: nullableStr('Who approved it, by name. Only in a case\'s list of versions.'),
       created_at: timestamp(),
       updated_at: timestamp(),
       steps: { type: 'array', items: { $ref: 'Step#' } },

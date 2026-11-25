@@ -135,6 +135,7 @@ docs/              changelog.md, api_roadmap.md, user_guide.md, api_getting_star
 - A deprecated case can't be edited or added to a plan, and is hidden from the spec tree unless "Show deprecated" (`include_deprecated=true`) is on.
 - `SPEC_AUTO_APPROVE` makes new cases start APPROVED, unless a required custom field would be unsatisfied.
 - Approving or restoring re-pins the case to that version in every **ACTIVE** plan; LOCKED and ARCHIVED plans keep their pin.
+- Every version is kept and readable: the version badge in Spec mode opens a menu of them (`GET /cases/:caseId/versions`, which names who made and approved each); an earlier one shows read-only, without its custom fields, and can be compared with the latest (`utils/versionHistory.ts`). MCP: `list_case_versions`, and `get_case` with `version`. Nothing starts a draft from an old version yet.
 - Duplicating a case (`POST /cases/:caseId/duplicate`, the ⧉ Duplicate button, MCP `duplicate_case`) makes a new case whose version 1 is a copy of the latest version, with the case's fields and custom-field values and any changes sent with it. The copy is always a DRAFT, even with `SPEC_AUTO_APPROVE` (decided with Elliot: it's meant to be edited).
 
 **Plans:**

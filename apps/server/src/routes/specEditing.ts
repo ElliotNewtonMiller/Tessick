@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { evidenceCount } from '../services/evidence.js';
+import { actorNames } from '../services/actorNames.js';
 import type { Kysely } from 'kysely';
 import { v4 as uuidv4 } from 'uuid';
 import type { CreateTestStepInput, Database } from '@tessick/db';
@@ -335,7 +336,16 @@ export async function registerSpecEditingRoutes(app: FastifyInstance, db: Kysely
     const { caseId } = request.params as { caseId: string };
     const testCase = await caseRepo.findById(caseId);
     if (!testCase || testCase.project_id !== request.projectId) return sendError(reply, 404, 'Test case not found');
-    return { versions: await versionRepo.findAllForCase(caseId) };
+    const versions = await versionRepo.findAllForCase(caseId);
+    // Who made and approved each version, for the version menu and agents.
+    const names = await actorNames(db, versions.flatMap((v) => [v.author_id, v.reviewer_id]));
+    return {
+      versions: versions.map((v) => ({
+        ...v,
+        author_name: names.get(v.author_id) ?? null,
+        reviewer_name: v.reviewer_id ? names.get(v.reviewer_id) ?? null : null,
+      })),
+    };
   });
 
   app.get('/api/v1/projects/:projectId/cases', { schema: S.listCasesSchema, preHandler: specView }, async (request, reply) => {

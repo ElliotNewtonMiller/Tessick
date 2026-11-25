@@ -220,6 +220,14 @@ In Admin Panel → API Tokens → New Token:
 
 **Already checked by the agent:** in its own tab, with the queue's refresh slowed down in the page: before the fix the pass went back to U when the refresh answered; after it, the P stayed, and a result CI recorded meanwhile for another case still showed. The rules by unit tests (`unsettledVerdicts.test.ts`).
 
+## Version history in Spec mode (2026-11-25)
+
+- [ ] Open a case with several versions and click its version badge: each version is listed, newest first, with who made it and when, and who approved it. Pick an older one: the banner says which, the content is read-only, and Approve, Edit, Deprecate and the custom fields are gone. **Back to vN** brings the latest back, editable if it's a draft.
+- [ ] **Show changes since vN** on an older version: changed steps show the old text struck through above the new, added steps are green, removed ones struck through in red, and changed preconditions or summary lines are marked.
+- [ ] Select another case while looking at an old version: it opens at its latest. Approve a draft, then open the menu: the new version is listed as approved.
+
+**Already checked by the agent:** in its own tab, on a scratch case taken through v1 → v2 (a step changed, one added) → v3 draft (preconditions changed), all of the above, and Escape closing the menu. Over MCP with an MCP-only token: `list_case_versions` and `get_case` with `version`. The rules by tests (`versionHistory.test.ts`, `mcp.test.ts`).
+
 ## Elliot's other tasks
 
 ### Launch (2026-11-18)

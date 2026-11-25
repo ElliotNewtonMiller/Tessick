@@ -79,7 +79,7 @@ describe('MCP endpoint (POST /mcp)', () => {
     expect(runSummary.inputSchema.properties.format.enum).toEqual(['json', 'markdown']);
     const WRITES = ['create_suite', 'create_case', 'duplicate_case', 'update_case', 'update_cases', 'approve_cases', 'create_run', 'record_results', 'update_plan_cases', 'add_evidence', 'create_evidence_upload', 'complete_evidence_upload'];
     for (const t of list.result.tools) expect([t.name, t.annotations?.readOnlyHint]).toEqual([t.name, !WRITES.includes(t.name)]);
-    expect(names).toEqual(expect.arrayContaining([...WRITES, 'list_evidence', 'get_evidence', 'list_suites']));
+    expect(names).toEqual(expect.arrayContaining([...WRITES, 'list_evidence', 'get_evidence', 'list_suites', 'list_case_versions']));
   });
 
   it('an API token sees and reads only its own project; reports match the REST API', async () => {
@@ -136,6 +136,58 @@ describe('MCP endpoint (POST /mcp)', () => {
 
     const fields = JSON.parse((await callTool(app, token, 'list_report_fields', { project_id: seed.projectId })).content[0].text);
     expect(fields.fields.map((f: any) => f.key)).toContain('priority');
+  });
+
+  it("lists a case's versions and reads an earlier one, over REST and MCP", async () => {
+    const { app, seed } = serverInstance;
+    const token = await loginAsAdmin(app);
+    const call = async (method: string, url: string, payload?: unknown) => {
+      const res = await app.inject({ method, url, headers: { authorization: `Bearer ${token}` }, ...(payload ? { payload } : {}) });
+      expect(res.statusCode, res.payload).toBeLessThan(300);
+      return JSON.parse(res.payload || '{}');
+    };
+    // v1 approved, v2 approved with a changed and an added step, v3 a draft.
+    const made = await call('POST', `/api/v1/projects/${seed.projectId}/cases`, {
+      test_suite_id: seed.suiteId,
+      title: 'Pays by card',
+      steps: [{ action: 'Open checkout', expected_result: 'The card form shows' }],
+    });
+    const caseId = made.test_case.id;
+    if (made.version.status === 'DRAFT') await call('POST', `/api/v1/versions/${made.version.id}/approve`);
+    const v2 = (await call('POST', `/api/v1/cases/${caseId}/versions`)).version;
+    await call('PATCH', `/api/v1/versions/${v2.id}`, {
+      steps: [
+        { action: 'Open checkout', expected_result: 'The saved card is offered' },
+        { action: 'Pay', expected_result: 'The receipt shows' },
+      ],
+    });
+    await call('POST', `/api/v1/versions/${v2.id}/approve`);
+    await call('POST', `/api/v1/cases/${caseId}/versions`);
+
+    // REST: newest first, with who made and approved each.
+    const { versions } = await call('GET', `/api/v1/cases/${caseId}/versions`);
+    expect(versions.map((v: any) => [v.version_number, v.status, v.author_name, v.reviewer_name])).toEqual([
+      [3, 'DRAFT', 'admin', null],
+      [2, 'APPROVED', 'admin', 'admin'],
+      [1, 'APPROVED', 'admin', expect.anything()],
+    ]);
+
+    // MCP: the list, then version 1's content beside the latest.
+    const listed = JSON.parse((await callTool(app, token, 'list_case_versions', { project_id: seed.projectId, test_case_id: made.test_case.external_id })).content[0].text);
+    expect(listed.versions.map((v: any) => [v.version_number, v.status, v.author, v.step_count])).toEqual([
+      [3, 'DRAFT', 'admin', 2],
+      [2, 'APPROVED', 'admin', 2],
+      [1, 'APPROVED', 'admin', 1],
+    ]);
+    const c = JSON.parse((await callTool(app, token, 'get_case', { project_id: seed.projectId, test_case_id: caseId, version: 1 })).content[0].text);
+    expect(c.latest_version.version_number).toBe(3);
+    expect(c.version).toMatchObject({ version_number: 1, status: 'APPROVED', author: 'admin' });
+    expect(c.version.steps).toEqual([{ step_number: 1, action: 'Open checkout', expected_result: 'The card form shows' }]);
+
+    const missing = await callTool(app, token, 'get_case', { project_id: seed.projectId, test_case_id: caseId, version: 9 });
+    expect([missing.isError, missing.content[0].text]).toEqual([true, `${made.test_case.external_id} has no version 9: its versions are 1, 2, 3.`]);
+    const unknownArg = await callTool(app, token, 'list_case_versions', { project_id: seed.projectId, test_case_id: caseId, version: 1 });
+    expect(unknownArg.isError).toBe(true);
   });
 
   it('a project can be named by its prefix, as agents know it from case ids', async () => {

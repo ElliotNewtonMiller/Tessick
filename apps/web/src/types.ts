@@ -62,6 +62,19 @@ export interface SpecCaseDetail {
   };
 }
 
+// GET /api/v1/cases/:id/versions: every version, newest first, for the version menu.
+export interface CaseVersion {
+  id: string;
+  version_number: number;
+  status: string;
+  summary: string | null;
+  preconditions: string | null;
+  steps: Step[];
+  author_name: string | null;
+  reviewer_name: string | null;
+  created_at: string;
+}
+
 export type CustomFieldType = "TEXT" | "NUMBER" | "CHECKBOX" | "DATE" | "SINGLE_SELECT" | "MULTI_SELECT";
 
 export interface CustomFieldDefinition {

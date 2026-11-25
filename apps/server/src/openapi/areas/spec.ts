@@ -622,7 +622,7 @@ export const getCaseSchema = {
 export const listVersionsSchema = {
   tags: VERSIONS,
   summary: "A case's versions",
-  description: 'Every version, newest first, each with its steps. Needs `SPEC_VIEW`.',
+  description: 'Every version, newest first, each with its steps and who made and approved it (`author_name`, `reviewer_name`). Needs `SPEC_VIEW`.',
   params: { type: 'object', required: ['caseId'], properties: { caseId: { type: 'string', description: CASE_REF } } },
   response: { 200: list('versions', 'Version', 'The versions'), ...authedErrors(404) },
 };

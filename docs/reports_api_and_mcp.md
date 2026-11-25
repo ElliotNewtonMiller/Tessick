@@ -105,7 +105,8 @@ Every tool checks `SPEC_VIEW` on the project it's asked about. A token only ever
 | `list_plans_and_runs` | Plans with their recent runs |
 | `list_suites` | The suite tree: ids, paths, case counts |
 | `search_cases` | Text and property search; same filters as the UI |
-| `get_case` | A case's content: steps, expected results, custom fields |
+| `get_case` | A case's content: steps, expected results, custom fields. With `version`, also that earlier version's content |
+| `list_case_versions` | A case's versions, newest first: status, who made and approved each, when, and how many steps |
 | `list_report_fields` | Filter and group-by keys, with their operators |
 | `list_evidence` | A run's evidence (screenshots, videos, logs, traces), or one case's |
 | `get_evidence` | One evidence file: an image of up to 2 MB comes back as an image the agent can look at, a log as text (its first 100 KB); a video or trace is described |

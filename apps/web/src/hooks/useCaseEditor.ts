@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useStepsScrollPreserved } from "./useStepsScrollPreserved";
-import type { CustomFieldValueEntry, SpecCaseDetail, SpecTreeData, Step } from "../types";
+import type { CaseVersion, CustomFieldValueEntry, SpecCaseDetail, SpecTreeData, Step } from "../types";
 import { authHeaders, jsonHeaders } from "../utils/session";
 
 import { errorMessage } from "../api/errors";
@@ -126,6 +126,36 @@ export function useCaseEditor({
       cancelled = true;
     };
   }, [workspaceMode, specSelectedCaseId]);
+
+  // The version badge's menu: every version of the case, loaded each time the menu opens, and the
+  // earlier version being looked at (null: the latest, editable as usual). Both reset when another
+  // case is selected or the latest version changes (Edit, Approve, Deprecate, Restore).
+  const [versionList, setVersionList] = useState<CaseVersion[] | null>(null);
+  const [viewedVersionId, setViewedVersionId] = useState<string | null>(null);
+  const [showChanges, setShowChanges] = useState(false);
+  const versionListSeqRef = useRef(0);
+  const latestVersionKey = `${specSelectedCaseId ?? ""}|${specCaseDetail?.version?.id ?? ""}|${specCaseDetail?.version?.status ?? ""}`;
+  useEffect(() => {
+    versionListSeqRef.current++;
+    setVersionList(null);
+    setViewedVersionId(null);
+    setShowChanges(false);
+  }, [latestVersionKey]);
+  const loadVersionList = useCallback(async () => {
+    if (!specSelectedCaseId) return;
+    const seq = ++versionListSeqRef.current;
+    try {
+      const res = await fetch(api.caseVersions(specSelectedCaseId), { headers: authHeaders() });
+      const body = res.ok ? await res.json() : null;
+      if (seq === versionListSeqRef.current) setVersionList(body?.versions ?? []);
+    } catch {
+      if (seq === versionListSeqRef.current) setVersionList((prev) => prev ?? []);
+    }
+  }, [specSelectedCaseId]);
+  const viewVersion = useCallback((versionId: string | null) => {
+    setViewedVersionId(versionId);
+    setShowChanges(false);
+  }, []);
 
   // Re-syncs the local steps-edit buffer whenever the selected case's latest version
   // changes identity (a new case selected, a new draft created, or an approve just
@@ -618,6 +648,11 @@ export function useCaseEditor({
 
   const specActiveCase = specData?.cases.find((c) => c.id === specSelectedCaseId) || null;
   const specVersionDetail = specCaseDetail?.version || null;
+  // An earlier version being looked at (never the latest, which is shown as usual).
+  const viewedVersion =
+    (viewedVersionId && viewedVersionId !== specVersionDetail?.id && versionList?.find((v) => v.id === viewedVersionId)) || null;
+  // The latest version as the version list has it, to compare an earlier one with.
+  const latestListedVersion = versionList?.find((v) => v.id === specVersionDetail?.id) ?? null;
 
   return {
     specCaseDetail,
@@ -680,6 +715,13 @@ export function useCaseEditor({
     handleConfirmDeleteCase,
     specActiveCase,
     specVersionDetail,
+    versionList,
+    loadVersionList,
+    viewedVersion,
+    viewVersion,
+    latestListedVersion,
+    showChanges,
+    setShowChanges,
   };
 }
 

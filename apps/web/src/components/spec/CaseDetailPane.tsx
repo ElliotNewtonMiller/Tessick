@@ -2,6 +2,9 @@ import { useApp } from "../../app/AppContext";
 import type { CaseEditor } from "../../hooks/useCaseEditor";
 import { autoGrowTextarea } from "../../utils/autoGrowTextarea";
 import { CustomFieldEditor } from "../CustomFieldEditor";
+import { VersionMenu } from "./VersionMenu";
+import { VersionChanges } from "./VersionChanges";
+import { versionOrigin, versionsDiffer } from "../../utils/versionHistory";
 
 interface CaseDetailPaneProps {
   editor: CaseEditor;
@@ -48,8 +51,19 @@ export function CaseDetailPane({ editor, specSelectedCaseId }: CaseDetailPanePro
     handleDuplicateCase,
     focusTitleCaseId,
     setFocusTitleCaseId,
+    versionList,
+    loadVersionList,
+    viewedVersion,
+    viewVersion,
+    latestListedVersion,
+    showChanges,
+    setShowChanges,
   } = editor;
   if (!specActiveCase) return null;
+  // An earlier version picked in the version menu: shown read-only, without the actions that work
+  // on the latest version (they'd act on a version other than the one on screen).
+  const viewing = Boolean(viewedVersion);
+  const shownVersion = viewedVersion ?? specVersionDetail;
 
   return (
       <>
@@ -163,27 +177,15 @@ export function CaseDetailPane({ editor, specSelectedCaseId }: CaseDetailPanePro
               ))}
             </select>
             {specActiveCase.latest_version && (
-              <span
-                style={{
-                  fontSize: "11px",
-                  padding: "2px 8px",
-                  borderRadius: "4px",
-                  backgroundColor:
-                    specActiveCase.latest_version.status === "APPROVED"
-                      ? "#064e3b"
-                      : "#1f2937",
-                  color:
-                    specActiveCase.latest_version.status === "APPROVED"
-                      ? "#34d399"
-                      : "#9ca3af",
-                  fontWeight: 600,
-                }}
-              >
-                v{specActiveCase.latest_version.version_number}{" "}
-                {specActiveCase.latest_version.status}
-              </span>
+              <VersionMenu
+                shown={viewedVersion ?? specActiveCase.latest_version}
+                latestId={specVersionDetail?.id ?? specActiveCase.latest_version.id}
+                versions={versionList}
+                onOpen={loadVersionList}
+                onPick={viewVersion}
+              />
             )}
-            {specActiveCase.latest_version?.status === "DRAFT" && hasSpecApprovePermission && (
+            {!viewing && specActiveCase.latest_version?.status === "DRAFT" && hasSpecApprovePermission && (
               <button
                 onClick={handleApproveVersion}
                 disabled={isApprovingVersion}
@@ -203,8 +205,9 @@ export function CaseDetailPane({ editor, specSelectedCaseId }: CaseDetailPanePro
             )}
             {/* The rest of the lifecycle button: Approved -> Deprecate (muted red
                 outline, so it doesn't read as a primary action), Deprecated -> Restore. */}
-            {(specActiveCase.latest_version?.status === "APPROVED" ||
-              specActiveCase.latest_version?.status === "DEPRECATED") &&
+            {!viewing &&
+              (specActiveCase.latest_version?.status === "APPROVED" ||
+                specActiveCase.latest_version?.status === "DEPRECATED") &&
               hasSpecApprovePermission &&
               (() => {
                 const isDeprecated = specActiveCase.latest_version?.status === "DEPRECATED";
@@ -242,7 +245,7 @@ export function CaseDetailPane({ editor, specSelectedCaseId }: CaseDetailPanePro
                 handleToggleCaseInclusion/pendingToggleId state) -- removed as a
                 duplicate, per direct request, and replaced with the Edit action moved
                 here from up by the version badge, so it sits next to Delete instead. */}
-            {specActiveCase.latest_version?.status === "APPROVED" && hasSpecEditPermission && (
+            {!viewing && specActiveCase.latest_version?.status === "APPROVED" && hasSpecEditPermission && (
               <button
                 onClick={handleCreateDraft}
                 disabled={isCreatingDraft}
@@ -342,12 +345,42 @@ export function CaseDetailPane({ editor, specSelectedCaseId }: CaseDetailPanePro
             design -- see CLAUDE.md), but the UI still only offers editing them in
             lockstep with everything else in this pane, matching how a locked case
             reads as fully read-only rather than partially editable. */}
+        {viewedVersion && specVersionDetail && (
+          <div style={{ padding: "10px 20px", borderBottom: "1px solid #92400e", backgroundColor: "#78350f", display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <div style={{ fontSize: "12px", color: "#fde68a", flex: 1, minWidth: "200px", lineHeight: 1.4 }}>
+              Viewing <strong>v{viewedVersion.version_number}</strong> ({versionOrigin(viewedVersion)}). The latest is v{specVersionDetail.version_number}
+              {specVersionDetail.status === "DRAFT" ? ", a draft" : ""}.
+            </div>
+            {latestListedVersion && (
+              <button
+                onClick={() => setShowChanges(!showChanges)}
+                disabled={!versionsDiffer(viewedVersion, latestListedVersion)}
+                style={{ padding: "5px 12px", backgroundColor: showChanges ? "#f59e0b" : "transparent", border: "1px solid #f59e0b", borderRadius: "4px", color: showChanges ? "#111827" : "#fbbf24", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
+              >
+                {!versionsDiffer(viewedVersion, latestListedVersion)
+                  ? `No changes since v${viewedVersion.version_number}`
+                  : showChanges
+                    ? `Hide changes`
+                    : `Show changes since v${viewedVersion.version_number}`}
+              </button>
+            )}
+            <button
+              onClick={() => viewVersion(null)}
+              style={{ padding: "5px 12px", backgroundColor: "#334155", border: "none", borderRadius: "4px", color: "#fff", fontSize: "12px", fontWeight: 600, cursor: "pointer" }}
+            >
+              Back to v{specVersionDetail.version_number}
+            </button>
+          </div>
+        )}
+
         <div ref={specDetailScrollRef} style={{ flex: 1, padding: "20px", overflowY: "auto" }}>
-          {(() => {
-            const isDraft = specVersionDetail?.status === "DRAFT";
+          {viewedVersion && showChanges && latestListedVersion ? (
+            <VersionChanges before={viewedVersion} after={latestListedVersion} />
+          ) : (() => {
+            const isDraft = !viewing && specVersionDetail?.status === "DRAFT";
             return (
               <>
-                {(isDraft || specVersionDetail?.summary) && (
+                {(isDraft || shownVersion?.summary) && (
                   <div
                     style={{
                       marginBottom: "16px",
@@ -391,7 +424,7 @@ export function CaseDetailPane({ editor, specSelectedCaseId }: CaseDetailPanePro
                       />
                     ) : (
                       <div style={{ fontSize: "12px", color: "#d1d5db", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                        {specVersionDetail?.summary}
+                        {shownVersion?.summary}
                       </div>
                     )}
                   </div>
@@ -440,7 +473,7 @@ export function CaseDetailPane({ editor, specSelectedCaseId }: CaseDetailPanePro
                     />
                   ) : (
                     <div style={{ fontSize: "12px", color: "#d1d5db", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                      {specVersionDetail?.preconditions || "—"}
+                      {shownVersion?.preconditions || "—"}
                     </div>
                   )}
                 </div>
@@ -606,7 +639,7 @@ export function CaseDetailPane({ editor, specSelectedCaseId }: CaseDetailPanePro
                       </tr>
                     </thead>
                     <tbody>
-                      {(specVersionDetail?.steps || []).map((step) => (
+                      {(shownVersion?.steps || []).map((step) => (
                         <tr
                           key={step.id}
                           style={{ borderBottom: "1px solid #1f2937", color: "#d1d5db" }}
@@ -629,7 +662,7 @@ export function CaseDetailPane({ editor, specSelectedCaseId }: CaseDetailPanePro
                   </div>
                 )}
 
-                {specCaseCustomFieldValues && specCaseCustomFieldValues.length > 0 && (
+                {!viewing && specCaseCustomFieldValues && specCaseCustomFieldValues.length > 0 && (
                   <div style={{ marginTop: "16px" }}>
                     {specCaseCustomFieldValues.map((entry) => (
                       <CustomFieldEditor

@@ -15,6 +15,7 @@ import { evidenceTools, MCP_BODY_LIMIT_BYTES } from './evidenceTools.js';
 import { requestOrigin } from '../audit.js';
 import { ToolError, json, type JsonSchema, type ToolDef } from './toolTypes.js';
 import { writeTools } from './writeTools.js';
+import { actorNames } from '../services/actorNames.js';
 
 /** Smaller list sizes than the REST defaults, to keep agent context small. */
 const MCP_DEFAULT_LIMIT = 25;
@@ -91,6 +92,27 @@ export async function registerMcpRoutes(app: FastifyInstance, db: Kysely<Databas
     if (!project) throw new ToolError(`Project '${ref}' not found: give its id or prefix (see list_projects).`);
     if (!(await canView(user, project.id))) throw new ToolError(`You don't have SPEC_VIEW on project '${project.prefix}'.`);
     return project.id;
+  }
+
+  /** get_case's `version`: that version's content, or a refusal naming the versions there are. */
+  async function askedVersion(caseId: string, externalId: string, asked: unknown) {
+    const versions = await versionRepo.findAllForCase(caseId);
+    const v = versions.find((x) => x.version_number === Number(asked));
+    if (!v) {
+      const numbers = versions.map((x) => x.version_number).sort((a, b) => a - b).join(', ');
+      throw new ToolError(`${externalId} has no version ${String(asked)}: its versions are ${numbers}.`);
+    }
+    const names = await actorNames(db, [v.author_id, v.reviewer_id]);
+    return {
+      version_number: v.version_number,
+      status: v.status,
+      summary: v.summary,
+      preconditions: v.preconditions,
+      steps: v.steps.map((s) => ({ step_number: s.step_number, action: s.action, expected_result: s.expected_result })),
+      author: names.get(v.author_id) ?? null,
+      approved_by: v.reviewer_id ? names.get(v.reviewer_id) ?? null : null,
+      created_at: v.created_at,
+    };
   }
 
   const baseTools: ToolDef[] = [
@@ -207,19 +229,25 @@ export async function registerMcpRoutes(app: FastifyInstance, db: Kysely<Databas
     },
     {
       name: 'get_case',
-      description: "One test case's content: title, suite, priority, latest version (status, summary, preconditions, steps with expected results) and custom field values.",
+      description:
+        "One test case's content: title, suite, priority, latest version (status, summary, preconditions, steps with expected results) and custom field values. With `version`, also that earlier version's content (see list_case_versions).",
       inputSchema: {
         type: 'object',
-        properties: { project_id: PROJECT_ARG, test_case_id: { type: 'string', description: 'Case id or external id such as SHOP-12.' } },
+        properties: {
+          project_id: PROJECT_ARG,
+          test_case_id: { type: 'string', description: 'Case id or external id such as SHOP-12.' },
+          version: { type: 'integer', minimum: 1, description: 'A version number, to read that version as well as the latest.' },
+        },
         required: ['project_id', 'test_case_id'],
         additionalProperties: false,
       },
       run: async (args, user) => {
         const projectId = await requireProject(user, args.project_id);
         const c = await reports.findCase(projectId, String(args.test_case_id ?? ''));
-        const [version, values] = await Promise.all([
+        const [version, values, asked] = await Promise.all([
           versionRepo.findLatestVersion(c.id),
           customFieldRepo.getValuesForEntity('TestCase', c.id, projectId),
+          args.version === undefined ? null : askedVersion(c.id, c.external_id, args.version),
         ]);
         return json({
           id: c.id,
@@ -238,6 +266,35 @@ export async function registerMcpRoutes(app: FastifyInstance, db: Kysely<Databas
               }
             : null,
           custom_fields: values.map((v) => ({ field: v.definition.field_label, value: v.value })),
+          ...(asked ? { version: asked } : {}),
+        });
+      },
+    },
+    {
+      name: 'list_case_versions',
+      description:
+        "A test case's versions, newest first: number, status, who made and approved it, when it was made, and how many steps it has. Read one with get_case and `version`.",
+      inputSchema: {
+        type: 'object',
+        properties: { project_id: PROJECT_ARG, test_case_id: { type: 'string', description: 'Case id or external id such as SHOP-12.' } },
+        required: ['project_id', 'test_case_id'],
+        additionalProperties: false,
+      },
+      run: async (args, user) => {
+        const projectId = await requireProject(user, args.project_id);
+        const c = await reports.findCase(projectId, String(args.test_case_id ?? ''));
+        const versions = await versionRepo.findAllForCase(c.id);
+        const names = await actorNames(db, versions.flatMap((v) => [v.author_id, v.reviewer_id]));
+        return json({
+          external_id: c.external_id,
+          versions: versions.map((v) => ({
+            version_number: v.version_number,
+            status: v.status,
+            author: names.get(v.author_id) ?? null,
+            approved_by: v.reviewer_id ? names.get(v.reviewer_id) ?? null : null,
+            created_at: v.created_at,
+            step_count: v.steps.length,
+          })),
         });
       },
     },

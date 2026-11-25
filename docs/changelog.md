@@ -4705,3 +4705,20 @@ The dev server was then restarted and Storefront reloaded, so the clips start cl
 - **User guide:** the plan-total bullet no longer says a top-level suite counts "its own cases", which now means the cases directly in it.
 - **RFC 02** (Pane 1): the tree's two-part counts in both modes, and the plan's total above the tree.
 - **CLAUDE.md / AGENTS.md:** a queue refresh keeps the results this window recorded that it may not include yet (`utils/unsettledVerdicts.ts`), and anything else that replaces the queue must do the same.
+
+## Version history in Spec mode, and for agents (2026-11-25)
+
+**What changed:**
+- **Spec mode:** the version badge in a case's details (`v3 APPROVED ▾`) opens a menu of every version, newest first, with who made it and when, and who approved it (`components/spec/VersionMenu.tsx`).
+  - Picking an earlier one shows it read-only under an amber banner ("Viewing v2 … The latest is v3"), with **Back to v3**. Approve, Edit, Deprecate or Restore and the custom fields are hidden meanwhile: the buttons act on the latest version, and custom fields aren't versioned.
+  - **Show changes since vN** compares it with the latest (`components/spec/VersionChanges.tsx`): summary and preconditions line by line, steps matched in order by their action and expected result, a removed step where another was added counted as changed. The comparison is a small LCS in `utils/versionHistory.ts` (no new dependency).
+  - The list loads each time the menu opens (`useCaseEditor`, with a request sequence), and the view goes back to the latest when another case is selected or the latest version changes.
+- **REST:** `GET /cases/:caseId/versions` adds `author_name` and `reviewer_name` to each version (`services/actorNames.ts`; optional on the `Version` schema).
+- **MCP:** `get_case` takes `version` and answers that version's content beside the latest; an unknown number is refused, naming the versions there are. A new read tool, `list_case_versions`, lists them without content.
+
+**Why:** Tessick kept every version but showed only the latest. Elliot asked for a history in the case details; he chose the dropdown on the badge, "compare with latest", and MCP and API support. Not this time: starting a draft from an old version, and which plans use each version.
+
+**Tests:** `versionHistory.test.ts` (line and step comparisons: changed, added, removed, moved; the menu's text); `mcp.test.ts` (a case through three versions: the REST list with names, `list_case_versions`, `get_case` with `version`, an unknown version, an unknown argument).
+
+**Verified live** (the agent's tab at `127.0.0.1:3000`; the dev API server was restarted for the new fields, and a scratch project deleted afterwards): the menu, viewing v1, its changes against the draft v3, Back to v3, switching cases, approving v3 and the menu showing it, Escape. MCP over HTTP with an MCP-only token.
+
