@@ -52,6 +52,7 @@ import { registerEvidenceRoutes } from './routes/evidence.js';
 import { runStorageSweep } from './services/storageSweeper.js';
 import { registerInstanceRoute } from './routes/instance.js';
 import { loadDemoProject, demoBanner } from './demo/demoMode.js';
+import { ensurePublicDemoAccount, PUBLIC_DEMO_USERNAME, PUBLIC_DEMO_PASSWORD } from './demo/publicDemo.js';
 import type { ReportDemo } from './demo/reportDemo.js';
 
 // Tessick only targets Postgres-compatible SQL. With no connectionString this routes to an
@@ -157,7 +158,7 @@ export async function createServer(
   // a real database requires (resolveJwtSecret in config.ts). Only the in-memory database falls
   // back to a random secret for this process, and so does demo mode (TESSICK_DEMO, config.ts).
   const demo = resolveDemoMode();
-  const jwtSecret = resolveJwtSecret({ inMemory: !connectionString, demo });
+  const jwtSecret = resolveJwtSecret({ inMemory: !connectionString, demo: demo !== false });
 
   // Bring the schema up to date (only migrations that haven't run yet -- safe on every start,
   // including against a database that's already current), then seed the RBAC registry
@@ -169,7 +170,7 @@ export async function createServer(
   await migrateToLatest(db);
   // Key for secrets stored in the database (SECRETS_KEY), then encrypt an SMTP password saved
   // in plaintext by an older version.
-  setSecretBox(resolveSecretsKey({ inMemory: !connectionString, demo }));
+  setSecretBox(resolveSecretsKey({ inMemory: !connectionString, demo: demo !== false }));
   configureWebhooks({
     allowLocal: options.webhooks?.allowLocal ?? resolveWebhookAllowLocal(),
     deliverImmediately: options.webhooks?.deliverImmediately ?? true,
@@ -205,6 +206,9 @@ export async function createServer(
     }
   }
 
+  // Public demo mode: the shared account visitors sign in as, put right at every start.
+  const publicDemoUserId = demo === 'public' ? await ensurePublicDemoAccount(db) : null;
+
   // Extra local-dev-only fixtures (users covering every role plus a permission override; no
   // sample projects) -- gives you real users to test roles with instead of only the admin. Never runs in tests
   // (vitest sets NODE_ENV=test) or against a real DATABASE_URL (a real/shared database
@@ -220,7 +224,7 @@ export async function createServer(
   await registerJUnitResultRoutes(app, db, jwtSecret);
   await registerBulkChangeRoutes(app, db, jwtSecret);
   await registerWebhookRoutes(app, db, jwtSecret);
-  await registerAuthRoutes(app, db, jwtSecret);
+  await registerAuthRoutes(app, db, jwtSecret, { publicDemoUserId });
   await registerAdminRoutes(app, db, jwtSecret);
   await registerTestPlanCaseRoutes(app, db, jwtSecret);
   await registerProjectRoutes(app, db, jwtSecret);
@@ -239,9 +243,15 @@ export async function createServer(
 
   // GET /api/v1/health, for load balancers and uptime monitors (observability.ts).
   registerHealthRoute(app, db);
-  // GET /api/v1/instance, for the sign-in page: the demo admin's sign-in in demo mode. Its
-  // password only when it's the well-known demo one, never one chosen with ADMIN_PASSWORD.
-  const demoSignIn = demo ? { username: 'admin', password: process.env.ADMIN_PASSWORD ? null : DEMO_ADMIN_PASSWORD } : null;
+  // GET /api/v1/instance, for the sign-in page: who to sign in as in demo mode. Locally the
+  // demo admin, its password only when it's the well-known demo one (never one chosen with
+  // ADMIN_PASSWORD); in a public demo the shared demo account (demo/publicDemo.ts).
+  const demoSignIn =
+    demo === 'public'
+      ? { username: PUBLIC_DEMO_USERNAME, password: PUBLIC_DEMO_PASSWORD, public: true }
+      : demo
+        ? { username: 'admin', password: process.env.ADMIN_PASSWORD ? null : DEMO_ADMIN_PASSWORD, public: false }
+        : null;
   registerInstanceRoute(app, demoSignIn);
 
   // Dave's TestLink REST API, answered as TestLink does, under /lib/api/rest/{v1,v2,custom} (testlinkCompat/).
@@ -263,7 +273,7 @@ export async function createServer(
         return null;
       });
     }
-    if (process.env.NODE_ENV !== 'test') console.warn(demoBanner(demoSignIn!, demoProject));
+    if (process.env.NODE_ENV !== 'test') console.warn(demoBanner(demoSignIn!, demoProject, demo === 'public' ? { adminPassword: newAdminPassword } : null));
   }
 
   return { app, db, seed, demoProject };

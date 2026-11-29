@@ -228,6 +228,15 @@ In Admin Panel → API Tokens → New Token:
 
 **Already checked by the agent:** in its own tab, on a scratch case taken through v1 → v2 (a step changed, one added) → v3 draft (preconditions changed), all of the above, and Escape closing the menu. Over MCP with an MCP-only token: `list_case_versions` and `get_case` with `version`. The rules by tests (`versionHistory.test.ts`, `mcp.test.ts`).
 
+## The public demo mode (2026-11-28)
+
+- [ ] Once demo.tessick.com is up: open it in a private window. The sign-in page says it's a public demo, shared and started over nightly, with `demo` / `tessick-public-demo` filled in. Sign in: the Report Demo project is there, and the Admin Panel has only API Tokens.
+- [ ] In My Account, try changing the password: it's refused, saying it's the demo's shared account.
+- [ ] Add a screenshot as evidence on a case in the open run, then try one over 2 MB: the second is refused with the size limit.
+- [ ] The next morning (after 04:00 UTC): your changes are gone and the project is back as it started.
+
+**Already checked by the agent:** by tests (`demo_mode.test.ts`): the sign-in information, the admin password not being the well-known one, the account making plans and projects but refused webhooks, the Admin Panel's users and deleting projects, its details unchangeable, 25 wrong passwords not locking it, and a restart putting a hand-changed account right. Live, in its own tab on a dev server in public demo mode (`api-server-public-demo`): the sign-in note and filled-in fields, signing in, the project, the Admin Panel showing only API Tokens, and the log block.
+
 ## Elliot's other tasks
 
 ### Launch (2026-11-18)
@@ -239,9 +248,9 @@ In this order, so the GIFs, videos and website all show the final logo:
 - [ ] **The website** (2026-11-23), at **tessick.com**. It's built and committed in its own local repo, `~/Documents/Code/tessick-site` (its `README.md` has the details); nothing is on GitHub yet. Your steps:
   - [x] **The commercial-license email:** TessickTesting@gmail.com (2026-11-24), on the home page, `/testlink/` and Tessick's README.
   - [x] **The domain:** tessick.com (2026-11-24); the site's addresses, sitemap and 404 page use it.
-  - [ ] **Verify the domain in GitHub:** github.com → your picture → **Settings → Pages → Add a domain**, type `tessick.com`, and add the `TXT` record it shows at your registrar; then click **Verify**. This stops anyone else's repository from claiming tessick.com.
-  - [ ] **Say "publish"**: the agent creates the public repo `ElliotNewtonMiller/tessick-site`, pushes it, turns on GitHub Pages with the domain, and pushes Tessick's README link to the site.
-  - [ ] **Set the domain's DNS records** at your registrar (they're in the site's `README.md` under Publishing): four `A` and four `AAAA` records for `tessick.com`, and a `CNAME` for `www`. Remove any parking or forwarding records the registrar put there. Then wait for GitHub to issue the certificate (minutes to a day), and tick **Enforce HTTPS** in the site repo's **Settings → Pages** (or ask the agent).
+  - [x] **Verify the domain in GitHub:** done (2026-11-28). github.com → your picture → **Settings → Pages → Add a domain**, type `tessick.com`, and add the `TXT` record it shows at your registrar; then click **Verify**. This stops anyone else's repository from claiming tessick.com.
+  - [x] **Say "publish"**: done (2026-11-27). the agent creates the public repo `ElliotNewtonMiller/tessick-site`, pushes it, turns on GitHub Pages with the domain, and pushes Tessick's README link to the site.
+  - [x] **Set the domain's DNS records** (done 2026-11-28; HTTPS is on) at your registrar (they're in the site's `README.md` under Publishing): four `A` and four `AAAA` records for `tessick.com`, and a `CNAME` for `www`. Remove any parking or forwarding records the registrar put there. Then wait for GitHub to issue the certificate (minutes to a day), and tick **Enforce HTTPS** in the site repo's **Settings → Pages** (or ask the agent).
   - [ ] **Look over the copy** on all three pages: it's checked against the docs, but the voice should be yours.
 - [ ] **With the website, on the GitHub repository** (its ⚙ next to About):
   - [ ] the website link (the agent can set it with `gh` once the site is live);

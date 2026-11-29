@@ -100,7 +100,7 @@ All addresses below are under `/api/v1`. The permission each route needs is in R
 | Custom field definitions | `GET`/`POST /admin/custom-fields`, `PATCH`/`DELETE /admin/custom-fields/{fieldId}`, `PUT /admin/custom-fields/{fieldId}/projects` (all projects or chosen ones; 409 `CUSTOM_FIELD_PROJECTS_IN_USE` before deleting values, `?force=true`) |
 | Email settings | `GET`/`PUT /admin/email-settings`, `POST /admin/email-settings/test`, `GET /admin/last-email` |
 | Audit | `GET /admin/audit-logs` (the Security Audit Log; paged, filters `action`, `actor_id`, `since`) |
-| Operations | `GET /health`; `GET /instance`, what the sign-in page needs (in demo mode, `TESSICK_DEMO`, the demo admin's sign-in) (both no sign-in) |
+| Operations | `GET /health`; `GET /instance`, what the sign-in page needs (in demo mode, `TESSICK_DEMO`, who to sign in as: the demo admin, or a public demo's shared account) (both no sign-in) |
 | MCP | `POST /mcp` (not under `/api/v1`; reading and write tools, see [reports_api_and_mcp.md](reports_api_and_mcp.md)) |
 
 ### 2.1 Example: creating a test case

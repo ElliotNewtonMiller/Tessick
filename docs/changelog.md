@@ -4722,3 +4722,29 @@ The dev server was then restarted and Storefront reloaded, so the clips start cl
 
 **Verified live** (the agent's tab at `127.0.0.1:3000`; the dev API server was restarted for the new fields, and a scratch project deleted afterwards): the menu, viewing v1, its changes against the draft v3, Back to v3, switching cases, approving v3 and the menu showing it, Escape. MCP over HTTP with an MCP-only token.
 
+## A public demo mode, and the files for demo.tessick.com (2026-11-28)
+
+**What changed:**
+- **`TESSICK_DEMO=public`** (`config.ts`, `demo/publicDemo.ts`): demo mode for a demo on the internet. As with `true`, a fresh database gets the Report Demo project and `JWT_SECRET`/`SECRETS_KEY` may be unset. The difference is who visitors sign in as:
+  - **The shared account:** `demo` / `tessick-public-demo`, which the sign-in page shows and fills in (`GET /instance` answers it, with `public: true`), with a note that everyone shares the demo and it starts over every night.
+  - **Its role, Demo Visitor:** Test Lead without `WEBHOOK_MANAGE` and `REPORT_EMAIL` (both send things off the server), plus `PROJECT_CREATE` so an import can be tried in a project of its own. No administration besides API tokens, and no deleting projects.
+  - **Kept for everyone:** `PATCH /auth/me` refuses it (`403 DEMO_ACCOUNT`), so no visitor can change its password and sign the others out. Wrong passwords never lock it; the per-address limit still applies. At every start, the role, password, status and global role are put right, and its overrides and project roles are removed.
+  - **The admin:** a random password, printed once in the demo's log block (or `ADMIN_PASSWORD`), not the well-known `tessick-demo-admin`.
+- **`deploy/public-demo/`:** the server's files and how it's set up:
+  - `compose.yml`: Tessick and PostgreSQL, Tessick on 127.0.0.1 only, evidence up to 2 MB, `TRUST_PROXY`;
+  - `Caddyfile`: HTTPS for demo.tessick.com;
+  - `reset.sh` with a systemd timer: the latest image, an empty database and no evidence, every night at 04:00 UTC;
+  - `README.md`.
+- **`.claude/launch.json`:** `api-server-public-demo`, the dev server in public demo mode.
+
+**Why:** the launch plan's first step is a demo people can click (the site's "Try the demo"). Today's demo mode gives everyone the admin password, so on the internet one visitor could change it, add users or set up webhooks. Decided with Elliot: a shared account rather than one per visitor; Test Lead minus what sends things out; evidence uploads, small files only; a nightly reset. `PROJECT_CREATE` was added so the import wizard can be tried without filling the demo project.
+
+**The server:** a Hetzner CPX02 in Helsinki (Ubuntu 26.04), set up by the agent: a 2 GB swap file, Docker and Caddy from their own repositories, automatic security updates with a 04:30 UTC restart, and Hetzner's firewall (22, 80, 443, ping). Tessick isn't on it yet: the server pulls the published image, which has public demo mode only after a push to `main`.
+
+**Tests:** `demo_mode.test.ts`:
+- `TESSICK_DEMO=public` is read;
+- the public demo's admin password is random;
+- a public demo server: the sign-in information; the admin password not being the well-known one; the account seeing the project, making a plan and a project, and being refused webhooks, the Admin Panel's users and deleting a project; `DEMO_ACCOUNT` on a password change; 25 wrong passwords and still signing in; a restart putting right an account disabled, given a new password and made Admin by hand, without loading the project twice.
+
+**Verified live** (the agent's tab at `127.0.0.1:3000`, the dev server in public demo mode): the sign-in note with the filled-in account, signing in to the Report Demo project, the Admin Panel showing only API Tokens, and the log block.
+

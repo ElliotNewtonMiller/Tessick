@@ -1,0 +1,6 @@
+# Caddy in front of the public demo: HTTPS for demo.tessick.com (Let's Encrypt, renewed by
+# Caddy), and plain HTTP redirected to it. Goes in /etc/caddy/Caddyfile (README.md here).
+demo.tessick.com {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3001
+}

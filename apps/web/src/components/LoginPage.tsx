@@ -21,8 +21,9 @@ export function LoginPage({ onLoginSuccess, notice }: LoginPageProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [showForgotPasswordModal, setShowForgotPasswordModal] = useState<boolean>(false);
-  // Demo mode (TESSICK_DEMO on the server): the demo admin's sign-in, shown and filled in.
-  const [demo, setDemo] = useState<{ username: string; password: string | null } | null>(null);
+  // Demo mode (TESSICK_DEMO on the server): who to sign in as, shown and filled in. `public`: a
+  // demo on the internet, shared by everyone and started over every night.
+  const [demo, setDemo] = useState<{ username: string; password: string | null; public?: boolean } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -162,13 +163,15 @@ export function LoginPage({ onLoginSuccess, notice }: LoginPageProps) {
               lineHeight: 1.5,
             }}
           >
-            <strong>Demo instance.</strong> Sign in as <code>{demo.username}</code>
+            <strong>{demo.public ? 'Public demo.' : 'Demo instance.'}</strong> Sign in as <code>{demo.username}</code>
             {demo.password ? (
               <>
                 {' '}with the password <code>{demo.password}</code>
               </>
             ) : null}
-            . It's for trying Tessick: don't keep real data here.
+            {demo.public
+              ? ". Everyone who signs in shares this demo, so others see what you change, and it starts over every night. Don't enter anything private."
+              : ". It's for trying Tessick: don't keep real data here."}
           </div>
         )}
 

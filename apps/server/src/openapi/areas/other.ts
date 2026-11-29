@@ -667,7 +667,7 @@ export const instanceSchema = {
   summary: 'Instance information',
   operationId: 'getInstance',
   description:
-    'What the sign-in page needs to know before anyone signs in. No sign-in. `demo` is null unless the server runs in demo mode (`TESSICK_DEMO=true`), when it gives the demo admin to sign in as; `password` is null when `ADMIN_PASSWORD` chose it.',
+    'What the sign-in page needs to know before anyone signs in. No sign-in. `demo` is null unless the server runs in demo mode, when it gives the account to sign in as: with `TESSICK_DEMO=true` the demo admin (`password` is null when `ADMIN_PASSWORD` chose it), and with `TESSICK_DEMO=public` the shared demo account (`public` is true).',
   security: [],
   response: {
     200: {
@@ -677,8 +677,12 @@ export const instanceSchema = {
       properties: {
         demo: {
           type: ['object', 'null'],
-          required: ['username', 'password'],
-          properties: { username: { type: 'string' }, password: { type: ['string', 'null'] } },
+          required: ['username', 'password', 'public'],
+          properties: {
+            username: { type: 'string' },
+            password: { type: ['string', 'null'] },
+            public: { type: 'boolean', description: 'A public demo: everyone signed in shares it, and it starts over every night' },
+          },
         },
       },
     },

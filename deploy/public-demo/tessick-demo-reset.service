@@ -1,0 +1,9 @@
+[Unit]
+Description=Start the Tessick public demo over from scratch
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/tessick-demo/reset.sh

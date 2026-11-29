@@ -1,0 +1,49 @@
+# The public demo at demo.tessick.com: Tessick in public demo mode (TESSICK_DEMO=public) with
+# PostgreSQL, behind Caddy on the same server. See README.md here.
+#
+# Visitors sign in as the shared demo account the sign-in page shows; it can't administer
+# anything, change its password or be locked out. tessick-demo-reset.timer throws the database
+# and evidence away every night and starts again with the published image's latest version.
+name: tessick-demo
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: tessick
+      POSTGRES_USER: tessick
+      # Only the tessick container can reach the database: it has no published port, and its
+      # data is public demo data, wiped every night.
+      POSTGRES_PASSWORD: tessick-demo
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tessick -d tessick"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  tessick:
+    image: ghcr.io/elliotnewtonmiller/tessick:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      TESSICK_DEMO: public
+      DATABASE_URL: postgres://tessick:tessick-demo@db:5432/tessick
+      EVIDENCE_DIR: /data/evidence
+      # Small evidence files only, so trying the feature can't fill the disk.
+      EVIDENCE_MAX_FILE_MB: "2"
+      # Caddy, on this machine, passes on each visitor's address (for the sign-in limits) and https.
+      TRUST_PROXY: "true"
+    volumes:
+      - evidence-data:/data/evidence
+    # Only Caddy, on this machine, reaches Tessick; the firewall keeps 3001 closed anyway.
+    ports:
+      - "127.0.0.1:3001:3001"
+
+volumes:
+  db-data:
+  evidence-data:

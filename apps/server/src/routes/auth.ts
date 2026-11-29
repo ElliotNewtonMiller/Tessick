@@ -19,7 +19,13 @@ import { sendError } from '../errors.js';
 import { loginSchema, logoutSchema, getMeSchema, patchMeSchema, getTestLinkKeySchema, createTestLinkKeySchema, deleteTestLinkKeySchema } from '../openapi/areas/auth.js';
 /** How long a sign-in lasts (the login token and its session expire together). */
 
-export async function registerAuthRoutes(app: FastifyInstance, db: Kysely<Database>, jwtSecret: string) {
+export interface AuthRouteOptions {
+  /** Public demo mode's shared account (demo/publicDemo.ts): never locked, and its details can't be changed. */
+  publicDemoUserId?: string | null;
+}
+
+export async function registerAuthRoutes(app: FastifyInstance, db: Kysely<Database>, jwtSecret: string, options: AuthRouteOptions = {}) {
+  const isPublicDemoAccount = (userId: string) => Boolean(options.publicDemoUserId) && userId === options.publicDemoUserId;
   const userRepo = new UserRepository(db);
   const roleRepo = new RoleRepository(db);
   const sessionRepo = new SessionRepository(db);
@@ -38,6 +44,8 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Kysely<Databa
 
   /** Counts a wrong password against the account; logs it in the audit log when that locks it. */
   async function recordAccountFailure(userId: string, origin: RequestOrigin): Promise<void> {
+    // Anyone could lock the public demo's shared account for everyone; the per-address limit still applies.
+    if (isPublicDemoAccount(userId)) return;
     const lockedUntil = await userRepo.recordFailedLogin(userId, ACCOUNT_LOCK_THRESHOLD, ACCOUNT_LOCK_SECONDS);
     if (!lockedUntil) return;
     await db
@@ -193,6 +201,11 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Kysely<Databa
   app.patch('/api/v1/auth/me', { schema: patchMeSchema }, async (request, reply) => {
     const activeUser = await authenticateRequest(request, reply, db, jwtSecret);
     if (!activeUser) return;
+    if (isPublicDemoAccount(activeUser.id)) {
+      return sendError(reply, 403, "This is the public demo's shared account, so its password, username and email can't be changed.", {
+        code: 'DEMO_ACCOUNT',
+      });
+    }
 
     const { username: newUsername, password: newPassword, email: newEmail, current_password: currentPassword } = (request.body as any) || {};
 

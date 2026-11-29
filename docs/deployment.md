@@ -74,7 +74,7 @@ All configuration comes from environment variables; nothing reads a `.env` file 
 | `LOG_LEVEL` | `info` | `info` logs one JSON line per request. `warn` and `error` log only problems; `silent` logs nothing. |
 | `WEB_DIST_DIR` | `apps/web/dist` | Where the built web app is. If there's no build, only the API is served. |
 | `SEED_SAMPLE_DATA` | `false` | `true` creates a small sample project. |
-| `TESSICK_DEMO` | `false` | `true` is demo mode, for trying Tessick (`docker-compose.demo.yml`), never for real data: the first admin's password is `tessick-demo-admin` (unless `ADMIN_PASSWORD` is set) and the sign-in page shows it; `JWT_SECRET` and `SECRETS_KEY` may be left unset (random for each start, so a restart signs everyone out); and a fresh database gets the Report Demo project. |
+| `TESSICK_DEMO` | `false` | `true` is demo mode, for trying Tessick (`docker-compose.demo.yml`), never for real data: the first admin's password is `tessick-demo-admin` (unless `ADMIN_PASSWORD` is set) and the sign-in page shows it; `JWT_SECRET` and `SECRETS_KEY` may be left unset (random for each start, so a restart signs everyone out); and a fresh database gets the Report Demo project. `public` is a demo on the internet (`deploy/public-demo/`, demo.tessick.com): the same, except the sign-in page shows a shared `demo` / `tessick-public-demo` account instead of the admin. That account works like a Test Lead who can also create projects, but it can't set up webhooks or report emails, administer anything, or delete projects. It can't change its password, username or email, and wrong passwords never lock it. The admin gets a random password, printed once in the log. |
 | `EVIDENCE_STORAGE` | from the settings below | Where evidence files (screenshots, videos, logs, traces uploaded for test executions) are kept: `local` (a directory) or `s3` (a bucket). `memory` only with `DATABASE_URL=memory`. **A real database needs one**: startup stops otherwise. Docker Compose uses `local` on the `evidence-data` volume. |
 | `EVIDENCE_DIR` | none | `local`: the directory. Tessick must be able to write to it (checked at startup); it makes its folders 0700 and files 0600. |
 | `EVIDENCE_S3_BUCKET` | none | `s3`: the bucket. Credentials come from AWS's own variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, ...) or the server's IAM role. Startup checks the bucket can be reached. |
@@ -131,7 +131,7 @@ To move a TestLink 1.9 database into Tessick, keeping its ids, API keys and hist
 ## Security checklist
 
 - Strong, unique `JWT_SECRET`, `SECRETS_KEY` and database password, kept out of version control (`.env` is git-ignored).
-- `TESSICK_DEMO` not set: demo mode's admin password is public.
+- `TESSICK_DEMO` not set: demo mode's admin password is public, and in a public demo everything is.
 - HTTPS in front, with `TRUST_PROXY=true`.
 - Change the first admin's password at first sign-in. Tessick asks for it when it generated the password.
 - PostgreSQL reachable only from Tessick, not from the internet.

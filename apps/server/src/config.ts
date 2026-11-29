@@ -58,20 +58,22 @@ export function resolveDatabaseConfig(env: NodeJS.ProcessEnv = process.env): Dat
  *
  * - `ADMIN_PASSWORD` set: that password (it must meet the password policy). Not forced to change.
  * - In-memory database (development/tests): `password`. That data is thrown away anyway.
- * - Demo mode (TESSICK_DEMO): DEMO_ADMIN_PASSWORD, which the sign-in page shows.
+ * - Demo mode (TESSICK_DEMO=true): DEMO_ADMIN_PASSWORD, which the sign-in page shows.
+ * - Public demo mode (TESSICK_DEMO=public): a random password, printed once in the demo's log
+ *   block and not forced to change (the database is thrown away when the demo resets).
  * - Otherwise: a random password, printed once at startup, which must be changed at first sign-in.
  */
 export interface InitialAdminPassword {
   password: string;
   mustChangePassword: boolean;
-  source: 'env' | 'in_memory_default' | 'demo' | 'generated';
+  source: 'env' | 'in_memory_default' | 'demo' | 'public_demo' | 'generated';
 }
 
 /** The first admin's password in demo mode: well known, so demo mode is for trying Tessick only. */
 export const DEMO_ADMIN_PASSWORD = 'tessick-demo-admin';
 
 export function resolveInitialAdminPassword(
-  { inMemory, demo = false }: { inMemory: boolean; demo?: boolean },
+  { inMemory, demo = false }: { inMemory: boolean; demo?: DemoMode },
   env: NodeJS.ProcessEnv = process.env
 ): InitialAdminPassword {
   const fromEnv = env.ADMIN_PASSWORD;
@@ -80,6 +82,7 @@ export function resolveInitialAdminPassword(
     if (!check.valid) throw new ConfigError(`ADMIN_PASSWORD doesn't meet the password policy: ${check.reason}`);
     return { password: fromEnv, mustChangePassword: false, source: 'env' };
   }
+  if (demo === 'public') return { password: randomBytes(18).toString('base64url'), mustChangePassword: false, source: 'public_demo' };
   if (demo) return { password: DEMO_ADMIN_PASSWORD, mustChangePassword: false, source: 'demo' };
   if (inMemory) return { password: 'password', mustChangePassword: false, source: 'in_memory_default' };
   // 24 characters: long enough that the policy needs no particular character types.
@@ -202,17 +205,26 @@ export function resolveLogLevel(env: NodeJS.ProcessEnv = process.env): LogLevel 
   return raw as LogLevel;
 }
 
+/** Demo mode: off, `local` (TESSICK_DEMO=true) or `public` (TESSICK_DEMO=public). */
+export type DemoMode = false | 'local' | 'public';
+
 /**
- * TESSICK_DEMO=true runs Tessick as a demo for people trying it (docker-compose.demo.yml): the
- * first admin's password is DEMO_ADMIN_PASSWORD and the sign-in page shows it, JWT_SECRET and
- * SECRETS_KEY may be left unset, and an empty database gets the Report Demo project at startup
- * (demo/demoMode.ts). Never for real data.
+ * TESSICK_DEMO runs Tessick as a demo for people trying it, never for real data. In both kinds,
+ * JWT_SECRET and SECRETS_KEY may be left unset, and an empty database gets the Report Demo
+ * project at startup (demo/demoMode.ts).
+ *
+ * - `true`: a demo on someone's own machine (docker-compose.demo.yml). The first admin's
+ *   password is DEMO_ADMIN_PASSWORD and the sign-in page shows it.
+ * - `public`: a demo on the internet (deploy/public-demo/). The sign-in page shows the shared
+ *   demo account instead (demo/publicDemo.ts), which can't administer anything, change its
+ *   password or be locked out; the admin's password stays private.
  */
-export function resolveDemoMode(env: NodeJS.ProcessEnv = process.env): boolean {
+export function resolveDemoMode(env: NodeJS.ProcessEnv = process.env): DemoMode {
   const raw = env.TESSICK_DEMO?.trim().toLowerCase();
   if (!raw || raw === 'false') return false;
-  if (raw === 'true') return true;
-  throw new ConfigError(`TESSICK_DEMO must be true or false (got "${env.TESSICK_DEMO}").`);
+  if (raw === 'true') return 'local';
+  if (raw === 'public') return 'public';
+  throw new ConfigError(`TESSICK_DEMO must be true, public or false (got "${env.TESSICK_DEMO}").`);
 }
 
 /**
