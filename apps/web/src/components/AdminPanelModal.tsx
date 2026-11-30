@@ -2,6 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { EmailSettingsPanel } from "./EmailSettingsPanel";
 import { SsoSettingsPanel } from "./SsoSettingsPanel";
 import { WebhooksPanel } from "./WebhooksPanel";
+import { IssueTrackerPanel } from "./IssueTrackerPanel";
 import { UserProfile } from "./AuthModal";
 import { authHeaders, jsonHeaders } from "../utils/session";
 
@@ -177,7 +178,7 @@ export function AdminPanelModal({
   onCustomFieldsChanged,
 }: AdminPanelModalProps) {
   const [activeTab, setActiveTab] = useState<
-    "ROSTER" | "MATRIX" | "TEMPLATES" | "CUSTOM_FIELDS" | "API_TOKENS" | "WEBHOOKS" | "EMAIL" | "SSO" | "AUDIT"
+    "ROSTER" | "MATRIX" | "TEMPLATES" | "CUSTOM_FIELDS" | "API_TOKENS" | "WEBHOOKS" | "ISSUE_TRACKER" | "EMAIL" | "SSO" | "AUDIT"
   >("ROSTER");
   // Each part of the panel needs its own permission; SYSTEM_ADMIN has them all.
   const myPermissions = currentUser?.permissions || [];
@@ -186,11 +187,13 @@ export function AdminPanelModal({
   const canManageFields = isSystemAdmin || myPermissions.includes("CUSTOM_FIELD_MANAGE");
   const canManageTokens = isSystemAdmin || myPermissions.includes("API_TOKEN_MANAGE");
   const canManageWebhooks = isSystemAdmin || myPermissions.includes("WEBHOOK_MANAGE");
+  const canSetUpProjects = isSystemAdmin || myPermissions.includes("PROJECT_CREATE");
   const visibleTabs: Array<typeof activeTab> = [
     ...(canManageUsers ? (["ROSTER", "MATRIX", "TEMPLATES"] as const) : []),
     ...(canManageFields ? (["CUSTOM_FIELDS"] as const) : []),
     ...(canManageTokens ? (["API_TOKENS"] as const) : []),
     ...(canManageWebhooks ? (["WEBHOOKS"] as const) : []),
+    ...(canSetUpProjects ? (["ISSUE_TRACKER"] as const) : []),
     ...(isSystemAdmin ? (["EMAIL", "SSO"] as const) : []),
     ...(canManageUsers ? (["AUDIT"] as const) : []),
   ];
@@ -1314,6 +1317,22 @@ export function AdminPanelModal({
               🔔 Webhooks
             </button>
           )}
+          {canSetUpProjects && (
+            <button
+              onClick={() => setActiveTab("ISSUE_TRACKER")}
+              style={{
+                padding: "10px 16px",
+                backgroundColor: "transparent",
+                border: "none",
+                borderBottom: activeTab === "ISSUE_TRACKER" ? "2px solid #38bdf8" : "none",
+                color: activeTab === "ISSUE_TRACKER" ? "#38bdf8" : "#94a3b8",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              🐞 Issue Tracker
+            </button>
+          )}
           {isSystemAdmin && (
             <button
               onClick={() => setActiveTab("EMAIL")}
@@ -1401,6 +1420,7 @@ export function AdminPanelModal({
         {activeTab === "EMAIL" && <EmailSettingsPanel />}
         {activeTab === "SSO" && <SsoSettingsPanel roles={roles.map((r) => r.name)} />}
         {activeTab === "WEBHOOKS" && <WebhooksPanel projects={projects} />}
+        {activeTab === "ISSUE_TRACKER" && <IssueTrackerPanel projects={projects} />}
 
         {/* TAB 1: USER ROSTER & ADD USER */}
         {activeTab === "ROSTER" && (

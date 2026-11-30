@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createServer } from '../src/server.js';
-import { migrateTestLink, MigrationError } from '../src/testlinkMigration/migrate.js';
-import { testLinkSourceFixture, QA_KEY, PROJECT_KEY, PLAN_KEY, type TestLinkFixture } from './testlinkSourceFixture.js';
+import { migrateTestLink, MigrationError, trackerFromTestLink } from '../src/testlinkMigration/migrate.js';
+import { testLinkSourceFixture, QA_KEY, PROJECT_KEY, PLAN_KEY, TRACKER_PASSWORD, type TestLinkFixture } from './testlinkSourceFixture.js';
 
 /**
  * The migration from TestLink's database (phase 5): a TestLink (testlinkSourceFixture.ts) moved
@@ -57,6 +57,8 @@ describe('Migrating a TestLink database', () => {
       executions: 5,
       step_results: 2,
       project_roles: 1,
+      issue_trackers: 1,
+      issue_links: 4,
     });
     expect(report.counts.users).toMatchObject({ testlink: 4, existing: 1 }); // admin was there
     expect(report.counts.executions).toMatchObject({ testlink: 7, skipped: 2 });
@@ -67,6 +69,45 @@ describe('Migrating a TestLink database', () => {
       ])
     );
     expect(await db.selectFrom('audit_logs').select('action').where('action', '=', 'TESTLINK_MIGRATED').execute()).toHaveLength(1);
+  });
+
+  it("brings the project's issue tracker and its executions' bugs, never the tracker's credentials", async () => {
+    await migrate();
+    const project = await db.selectFrom('projects').select('id').where('prefix', '=', 'MA').executeTakeFirstOrThrow();
+    const tracker = await db.selectFrom('issue_trackers').selectAll().where('project_id', '=', project.id).executeTakeFirstOrThrow();
+    expect([tracker.kind, JSON.parse(tracker.settings)]).toEqual(['JIRA', { url: 'https://acme.atlassian.net', project_key: 'MA' }]);
+    expect(JSON.stringify(await db.selectFrom('issue_trackers').selectAll().execute())).not.toContain(TRACKER_PASSWORD);
+    expect(JSON.stringify(await db.selectFrom('system_settings').selectAll().execute())).not.toContain(TRACKER_PASSWORD);
+
+    const links = await db
+      .selectFrom('issue_links')
+      .innerJoin('test_runs', 'test_runs.id', 'issue_links.test_run_id')
+      .select(['test_runs.name', 'issue_links.issue_key', 'issue_links.url', 'issue_links.tracker_kind', 'issue_links.created_via'])
+      .orderBy('test_runs.name')
+      .orderBy('issue_links.issue_key')
+      .execute();
+    expect(links).toEqual([
+      { name: 'Build 2.0.0 — iOS', issue_key: 'not a key!', url: null, tracker_kind: null, created_via: 'MIGRATION' },
+      { name: 'Build 2.0.1 — Android', issue_key: 'MA-77', url: 'https://acme.atlassian.net/browse/MA-77', tracker_kind: 'JIRA', created_via: 'MIGRATION' },
+      { name: 'Build 2.0.1 — Android', issue_key: 'MA-78', url: 'https://acme.atlassian.net/browse/MA-78', tracker_kind: 'JIRA', created_via: 'MIGRATION' },
+      { name: 'Build 2.0.1 — iOS', issue_key: 'MA-77', url: 'https://acme.atlassian.net/browse/MA-77', tracker_kind: 'JIRA', created_via: 'MIGRATION' },
+    ]);
+    // A second run adds nothing.
+    const again = await migrate();
+    expect([again.counts.issue_links.created, again.counts.issue_trackers.existing]).toEqual([0, 1]);
+  });
+
+  it('reads only addresses from a TestLink tracker config', () => {
+    expect(trackerFromTestLink('<issuetracker><uriview>https://github.com/acme/app/issues/</uriview><password>x</password></issuetracker>')).toEqual({ kind: 'GITHUB', settings: { url: 'https://github.com/acme/app' } });
+    expect(trackerFromTestLink('<issuetracker><uriview>https://gitlab.acme.test/qa/app/-/issues/</uriview></issuetracker>')).toEqual({ kind: 'GITLAB', settings: { url: 'https://gitlab.acme.test/qa/app' } });
+    expect(trackerFromTestLink('<issuetracker><uriview>https://redmine.acme.test/issues/</uriview></issuetracker>', 'Redmine')).toEqual({
+      kind: 'CUSTOM',
+      settings: { link_template: 'https://redmine.acme.test/issues/{id}', name: 'Redmine' },
+    });
+    expect(trackerFromTestLink('<issuetracker><uriview>https://bugzilla.acme.test/show_bug.cgi?id=</uriview></issuetracker>')?.settings.link_template).toBe('https://bugzilla.acme.test/show_bug.cgi?id={id}');
+    expect(trackerFromTestLink('<issuetracker><uribase>https://jira.acme.test</uribase><projectkey>ops</projectkey></issuetracker>')).toEqual({ kind: 'JIRA', settings: { url: 'https://jira.acme.test', project_key: 'OPS' } });
+    expect(trackerFromTestLink('<issuetracker><uriview>javascript:alert(1)//</uriview></issuetracker>')).toBeNull();
+    expect(trackerFromTestLink('<issuetracker><dbhost>db</dbhost></issuetracker>')).toBeNull();
   });
 
   it("answers TestLink's requests with TestLink's ids and keys, to a migrated user's own key", async () => {

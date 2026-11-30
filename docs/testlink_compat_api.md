@@ -252,6 +252,8 @@ DATABASE_URL=postgres://…tessick… npx tsx apps/server/scripts/migrate-testli
 | platforms | TestLink's platforms for this API; in Tessick, a plain run per build and platform |
 | builds | runs (closed or inactive → CLOSED), with their dates |
 | executions, step results | results with their tester, time, duration, notes and step results. p, f and b are recorded; "not run" and other codes are skipped (other codes are listed in the report). A result of a case no longer in its plan is kept on a retired link |
+| issue tracker | the project's issue tracker, from the tracker config's addresses only (`uriview`, `uribase`, `projectkey`; never its user name, password or API key): Jira, GitHub and GitLab addresses become those trackers, anything else a custom one linking `uriview` + the bug id. Not set when the project already has one |
+| execution bugs | issue links on those results (a bug on a step is the execution's), linked to the tracker; a bug id without a usable tracker is kept without a link |
 
 **Not brought:**
 - requirements;

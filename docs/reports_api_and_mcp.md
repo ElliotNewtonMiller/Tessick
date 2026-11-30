@@ -46,8 +46,8 @@ POST /api/v1/projects/:projectId/reports/:reportId[?format=json|markdown|csv]
 | id | Params | What it answers |
 |---|---|---|
 | `overview` | `days` | Status at a glance: each active plan's latest run (pass rate, completion, new failures vs. the run before), spec health (cases by status, drafts awaiting approval, never-executed cases), and results per day split by people (UI) vs. automation (API). |
-| `run_summary` | `test_run_id`, `compare_to?`, `filter?`, `limit?` | What happened in a run, and what changed since the previous run of the plan (or `compare_to`; `null` = no comparison): new failures, fixed, still failing, not run. Lists every failure with its error, how long it's been failing, a flaky flag and its evidence count (`evidence_count`; the app opens the files). Formats: `json`, `markdown`, `csv`. |
-| `case_history` | `test_case_id` (id or external id like `SHOP-12`), `limit`, `cursor` | Every result the case ever got across plans and runs, newest first, as `results` (each with `test_result_id`). Each result includes error, stack trace, environment and CI runner, plus stats (pass rate, streak, last pass/fail). Paginate with `next_cursor`. |
+| `run_summary` | `test_run_id`, `compare_to?`, `filter?`, `limit?` | What happened in a run, and what changed since the previous run of the plan (or `compare_to`; `null` = no comparison): new failures, fixed, still failing, not run. Lists every failure with its error, how long it's been failing, a flaky flag, its evidence count (`evidence_count`; the app opens the files) and its linked bugs (`issues`: `{ key, url }`). Formats: `json`, `markdown`, `csv`. |
+| `case_history` | `test_case_id` (id or external id like `SHOP-12`), `limit`, `cursor` | Every result the case ever got across plans and runs, newest first, as `results` (each with `test_result_id`). Each result includes error, stack trace, environment, CI runner and the bugs linked with it (`issues`), plus stats (pass rate, streak, last pass/fail). Paginate with `next_cursor`. |
 | `plan_trend` | `test_plan_id`, `runs`, `filter?` | Counts, pass rate, completion and new failures per run, oldest first. |
 | `test_health` | `test_plan_id`, `runs`, `stale_days`, `filter?`, `limit?` | Five lists: flaky, slowest, getting slower, always failing, and stale cases. |
 | `breakdown` | `test_plan_id`, `test_run_id?`, `group_by`, `filter?` | Compares groups of cases. Group by `suite`, `priority`, `execution_type`, `version_status`, `tester` or a custom field (`cf:<id>` / `suite_cf:<id>`). Without `test_run_id` it shows plan coverage; with it, verdicts per group. |
@@ -124,6 +124,7 @@ Every tool checks `SPEC_VIEW` on the project it's asked about. A token only ever
 | `approve_cases` | Approves up to 500 cases' DRAFT versions, each on its own, and moves active plans to them | `SPEC_APPROVE` |
 | `create_run` | A run of a plan | `RUN_MANAGE` |
 | `record_results` | Up to 500 results in a run; each recorded one answers its `test_result_id` | `EXECUTE_RUN` (`EXECUTE_OVERWRITE` to change others' results) |
+| `link_issue` | Links a bug, once filed, to a case's latest result in a run: a key in the project's tracker (`SHOP-12`, `#12`, `12`) or a link. The same issue twice changes nothing | `EXECUTE_RUN` |
 | `update_plan_cases` | Add or remove up to 500 cases in a plan; cases with results are retired only with `retire_if_has_results` | `PLAN_MANAGE` |
 | `add_evidence` | A file of evidence on a case's latest result in a run: `content_base64` (up to 5 MB) or a log as `text`. The same file twice adds nothing | `EXECUTE_RUN` |
 | `create_evidence_upload` | For a large file on disk: a single-use upload link (15 minutes, that exact size and SHA-256) and a ready `curl` command | `EXECUTE_RUN` |

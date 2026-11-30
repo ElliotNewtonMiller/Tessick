@@ -30,7 +30,12 @@ export interface ExecutionTarget {
  * when given (it must be one of this execution's). Refused when the case isn't in the run's plan,
  * has left it, or has no result yet: evidence documents a result.
  */
-export async function findExecution(db: Kysely<Database>, input: { runId: string; caseId: string; resultId?: string }): Promise<ExecutionTarget> {
+export async function findExecution(
+  db: Kysely<Database>,
+  input: { runId: string; caseId: string; resultId?: string },
+  /** What documents the result, in "Record a result ... first" (issue links use this too). */
+  what = 'evidence'
+): Promise<ExecutionTarget> {
   const run = await db
     .selectFrom('test_runs')
     .innerJoin('test_plans', 'test_plans.id', 'test_runs.test_plan_id')
@@ -54,7 +59,7 @@ export async function findExecution(db: Kysely<Database>, input: { runId: string
   const result = await query.orderBy('created_at', 'desc').orderBy('id', 'desc').executeTakeFirst();
   if (!result) {
     if (input.resultId) throw new EvidenceRefused(404, 'NOT_FOUND', "That result isn't one of this case's in the run.");
-    throw new EvidenceRefused(409, 'NO_RESULT_TO_ATTACH', 'Record a result for the case in this run first: evidence documents a result.');
+    throw new EvidenceRefused(409, 'NO_RESULT_TO_ATTACH', `Record a result for the case in this run first: ${what} documents a result.`);
   }
   return {
     projectId: run.project_id,

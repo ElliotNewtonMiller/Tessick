@@ -4,6 +4,7 @@ import {
   COMPAT_ID_SPACES,
   CompatApiKeyRepository,
   CustomFieldRepository,
+  IssueTrackerRepository,
   MAX_SUITE_DEPTH,
   RoleRepository,
   UserApiKeyRepository,
@@ -35,8 +36,11 @@ import {
   verdictFromTestLink,
   versionStatusFromTestLink,
   type CustomFieldType,
+  checkTracker,
+  parseIssueReference,
+  type IssueTracker,
 } from '@tessick/core';
-import { TestLinkReader, type TestLinkData, type TlNode } from './read.js';
+import { TestLinkReader, type TestLinkBug, type TestLinkData, type TlNode } from './read.js';
 import type { TestLinkSource } from './source.js';
 
 /**
@@ -85,6 +89,38 @@ export class MigrationError extends Error {}
 
 class DryRunRollback extends Error {}
 
+const xmlText = (cfg: string, tag: string): string | null => {
+  const m = new RegExp(`<${tag}>\\s*([^<]*?)\\s*</${tag}>`, 'i').exec(cfg);
+  if (!m || !m[1]) return null;
+  return m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&amp;/g, '&');
+};
+
+/**
+ * A TestLink issue tracker as Tessick's, from its config's addresses only (`uriview`, where
+ * TestLink sends people to see a bug, plus `uribase` and `projectkey` for Jira). Credentials in
+ * the config are never read. Jira, GitHub and GitLab addresses become those trackers; anything
+ * else a custom tracker linking `uriview` + the bug id, as TestLink does. Null when unusable.
+ */
+export function trackerFromTestLink(cfg: string, name = ''): IssueTracker | null {
+  const view = xmlText(cfg, 'uriview');
+  const projectKey = xmlText(cfg, 'projectkey')?.toUpperCase();
+  const candidates: unknown[] = [];
+  const jira = view && /^(https?:\/\/.+?)\/browse\/?$/i.exec(view);
+  const gitlab = view && /^(https?:\/\/[^/]+\/.+?)\/-\/issues\/?$/i.exec(view);
+  const github = view && /^(https?:\/\/(?:www\.)?github\.com\/[^/]+\/[^/]+)\/issues\/?$/i.exec(view);
+  if (jira) candidates.push({ kind: 'JIRA', settings: { url: jira[1], ...(projectKey && /^[A-Z][A-Z0-9_]*$/.test(projectKey) ? { project_key: projectKey } : {}) } });
+  else if (gitlab) candidates.push({ kind: 'GITLAB', settings: { url: gitlab[1] } });
+  else if (github) candidates.push({ kind: 'GITHUB', settings: { url: github[1] } });
+  if (view) candidates.push({ kind: 'CUSTOM', settings: { link_template: `${view}{id}`, ...(name.trim() ? { name: name.trim().slice(0, 100) } : {}) } });
+  const base = xmlText(cfg, 'uribase');
+  if (!view && base && projectKey) candidates.push({ kind: 'JIRA', settings: { url: base, project_key: projectKey } });
+  for (const candidate of candidates) {
+    const checked = checkTracker(candidate);
+    if (checked.ok) return checked.tracker;
+  }
+  return null;
+}
+
 /** No password matches it: a migrated user signs in once an admin sets one (TestLink's are MD5, not kept). */
 export const MIGRATED_PASSWORD_HASH = '!testlink-migrated';
 
@@ -104,6 +140,8 @@ const KINDS = [
   'executions',
   'step_results',
   'project_roles',
+  'issue_trackers',
+  'issue_links',
 ] as const;
 type Kind = (typeof KINDS)[number];
 
@@ -258,7 +296,7 @@ class Migration {
     await this.migrateProjectRoles();
     await this.flushCompat();
     if (this.data.notMigrated.requirements > 0) this.warn(`${this.data.notMigrated.requirements} requirements and requirement specifications weren't migrated: Tessick has none.`);
-    if (this.data.notMigrated.attachments > 0) this.warn(`${this.data.notMigrated.attachments} attachments weren't migrated: Tessick has no file storage.`);
+    if (this.data.notMigrated.attachments > 0) this.warn(`${this.data.notMigrated.attachments} attachments weren't migrated: add files again as evidence where they're still needed.`);
   }
 
   // --- Users and roles ----------------------------------------------------------------------
@@ -794,7 +832,75 @@ class Migration {
     }
     await this.insertMany('test_runs', runRows);
 
-    await this.migrateExecutions([...planIds.keys()], planIds, planCases, builds, platformIds);
+    const created = await this.migrateExecutions([...planIds.keys()], planIds, planCases, builds, platformIds);
+    await this.migrateBugs(tlProjectId, project, created);
+  }
+
+  /**
+   * The project's issue tracker (unless it has one already) and the bug ids of the executions
+   * this run migrated, as issue links on their results.
+   */
+  private async migrateBugs(
+    tlProjectId: number,
+    project: { id: string; prefix: string },
+    created: { bugs: TestLinkBug[]; results: Map<number, { resultId: string; runId: string; planCaseId: string }> }
+  ) {
+    const source = this.data.issueTrackers.find((t) => t.testproject_id === tlProjectId);
+    let tracker: IssueTracker | null = null;
+    if (source) {
+      this.tally('issue_trackers', 'testlink');
+      tracker = trackerFromTestLink(source.cfg, source.name);
+      const repo = new IssueTrackerRepository(this.db);
+      const existing = await repo.get(project.id);
+      if (existing) {
+        this.tally('issue_trackers', 'existing');
+        tracker = checkTracker({ kind: existing.kind, settings: existing.settings }).ok ? { kind: existing.kind as IssueTracker['kind'], settings: existing.settings } : tracker;
+      } else if (tracker) {
+        await repo.set(project.id, tracker.kind, tracker.settings, this.actorId);
+        this.tally('issue_trackers', 'created');
+      } else {
+        this.tally('issue_trackers', 'skipped');
+        this.warn(`Project ${project.prefix}'s issue tracker '${source.name}' has no usable uriview address, so it wasn't set up; its bug ids were kept without links.`);
+      }
+    }
+    const rows: Record<string, unknown>[] = [];
+    const seen = new Set<string>();
+    for (const bug of created.bugs) {
+      const target = created.results.get(bug.execution_id);
+      if (!target) continue;
+      this.tally('issue_links', 'testlink');
+      const reference = parseIssueReference(tracker, bug.bug_id);
+      const key = (reference.ok ? reference.key : bug.bug_id).slice(0, 2000);
+      const unique = `${target.runId}:${target.planCaseId}:${key}`;
+      if (seen.has(unique)) {
+        this.tally('issue_links', 'existing');
+        continue;
+      }
+      seen.add(unique);
+      rows.push({
+        id: uuidv7(),
+        project_id: project.id,
+        test_run_id: target.runId,
+        test_plan_case_id: target.planCaseId,
+        test_result_id: target.resultId,
+        issue_key: key,
+        url: reference.ok ? reference.url : null,
+        tracker_kind: reference.ok && reference.url && reference.key !== reference.url ? tracker?.kind ?? null : null,
+        created_by: this.actorId,
+        actor_type: 'USER',
+        created_via: 'MIGRATION',
+        created_at: this.now,
+      });
+      this.tally('issue_links', 'created');
+    }
+    for (let i = 0; i < rows.length; i += INSERT_CHUNK) {
+      // A bug a run migrated earlier already linked to the same case's execution is left as it is.
+      await this.db
+        .insertInto('issue_links')
+        .values(rows.slice(i, i + INSERT_CHUNK) as any)
+        .onConflict((oc) => oc.constraint('issue_links_execution_key').doNothing())
+        .execute();
+    }
   }
 
   private async migrateExecutions(
@@ -803,8 +909,9 @@ class Migration {
     planCases: Map<string, string>,
     builds: Map<number, Run>,
     platformIds: Map<number, { id: string; name: string }>
-  ) {
-    const { executions, steps } = await this.reader.executionsOf(tlPlanIds);
+  ): Promise<{ bugs: TestLinkBug[]; results: Map<number, { resultId: string; runId: string; planCaseId: string }> }> {
+    const { executions, steps, bugs } = await this.reader.executionsOf(tlPlanIds);
+    const results = new Map<number, { resultId: string; runId: string; planCaseId: string }>();
     const stepsOf = new Map<number, typeof steps>();
     for (const s of steps) stepsOf.set(s.execution_id, [...(stepsOf.get(s.execution_id) ?? []), s]);
     const platformRuns = new Map<string, string>();
@@ -894,6 +1001,7 @@ class Migration {
         updated_at: createdAt,
       });
       this.record('execution', e.id, id);
+      results.set(e.id, { resultId: id, runId, planCaseId });
       this.tally('executions', 'created');
       for (const s of stepsOf.get(e.id) ?? []) {
         this.tally('step_results', 'testlink');
@@ -912,5 +1020,6 @@ class Migration {
     await this.insertMany('test_results', resultRows);
     await this.insertMany('test_step_results', stepRows);
     for (const [code, count] of unknownCodes) this.warn(`${count} executions with the status code '${code}' weren't migrated: Tessick knows p, f and b.`);
+    return { bugs, results };
   }
 }

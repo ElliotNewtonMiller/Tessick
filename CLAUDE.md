@@ -22,6 +22,7 @@ It was named **Testify** until 2026-11-15 (renamed by Elliot: the name clashed w
 **Everything else:**
 - Evidence: screenshots, videos, logs and Playwright traces per executed case, in the web app (the Execute pane's Evidence section and viewer), the API (including CI batches, upload links and JUnit attachments) and MCP, stored on disk or in S3-compatible storage.
 - Reports: run summaries and diffs, trends, flaky and slow tests, case history, breakdowns. They're available in the app, the REST API, scheduled email and MCP.
+- Issue links: a project names its tracker (Jira, GitHub, GitLab, Azure DevOps, or a custom link template); testers link bugs to a case's execution in a run and "File a bug" opens the tracker's new-issue page filled in. Shown with results, in run summaries and case history, and through MCP.
 - Webhooks: a project's events (runs, results, test cases, imports) sent as they happen, as signed JSON, Slack-style messages or Teams cards, with retries, a delivery log, and a pause for webhooks that keep failing.
 - Import (TestLink XML, JUnit XML, TestRail CSV, CSV, JSON; and TestLink's test plan export, as a plan of cases already in the project) and export (JSON, CSV).
 - Editable roles, per-project roles and permission overrides, and project-scoped API tokens.
@@ -78,13 +79,15 @@ apps/server/       Fastify API (TypeScript, ESM). Entry src/server.ts (createSer
                    testPlanCases (spec tree, plan membership, Execute queue), customFields, caseSearch, ingestion (import),
                    exports, results (one result), batchExecution (CI results as JSON), junitResults (CI results as JUnit XML),
                    bulkChanges (many cases in one call), webhooks, reports, reportEmail, emailAdmin, apiTokens, evidence,
-                   instance (what the sign-in page reads first), sso (single sign-on and its settings).
+                   instance (what the sign-in page reads first), sso (single sign-on and its settings),
+                   issueLinks (a project's issue tracker, and issues linked to executions).
   src/services/    Logic shared by routes: sso (single sign-on: settings, discovery, matching users), adminGuard, caseFilterService, reportService, reportEmailService, mailer,
                    rateLimits, loginThrottle, resultValidation, resultOverwrite, stepValidation, secrets,
                    batchResults (recording a CI batch, JSON or JUnit), runByName (CI's run per build),
                    webhooks (the delivery worker), webhookEvents (what each event sends), webhookTargets (address rules),
                    idempotency (Idempotency-Key on the result routes), storageSweeper (deletes files whose evidence rows went),
-                   testlinkPlanImport (a TestLink test plan export into a plan, through the ordinary routes).
+                   testlinkPlanImport (a TestLink test plan export into a plan, through the ordinary routes),
+                   issueLinks (linking issues to executions: the rules, earlier links, how they're shown).
   src/middleware/auth.ts   Authentication and permission checks (see "Auth and permissions").
   src/mcp/          mcpServer.ts: POST /mcp, read tools over the same services; evidenceTools.ts: evidence (an image returned as image content); writeTools.ts: write tools that call
                    the REST routes as the caller (internalRequests.ts).
@@ -117,7 +120,8 @@ packages/core/     Domain logic with no database, each module unit-tested: inges
                    (verdict and status lists), security/ (JWT, password policy), webhooks/ (events, signing, Slack messages,
                    blocked addresses), limits/ (what the database can store: name and integer limits, NUL helpers),
                    testlink/ (the TestLink-compatible API's value mapping and Dave's query layer),
-                   evidence/ (evidence files: sniffing by contents, file names, ranges, the window after a run closes).
+                   evidence/ (evidence files: sniffing by contents, file names, ranges, the window after a run closes),
+                   issues/ (issue trackers: checking settings, keys and links, the File a bug report and address; used by the web app too).
 packages/db/       Kysely, Postgres-compatible SQL only. createDbClient(): no connection string = in-memory PGlite,
                    otherwise pg. migrations/ (tracked), repositories/, seeds/ (rbac registry, sample project, dev fixtures).
 deploy/public-demo/  The public demo's server files (compose, Caddyfile, nightly reset) and how it's set up (README.md).
@@ -164,6 +168,12 @@ docs/              changelog.md, api_roadmap.md, user_guide.md, api_getting_star
 - Every addition writes an `EVIDENCE_ADDED` audit row. The Security Audit Log shows them grouped by uploader, run and clock hour (`services/auditGroups.ts`: one line for a CI build's hundreds of files, expandable in the Admin Panel); `?action=EVIDENCE_ADDED` lists each one. Deletions (`EVIDENCE_DELETED`) show one by one.
 - A case's evidence list (`GET /runs/:runId/cases/:caseId/evidence`) answers `can_add` and each file's `can_delete` from the same checks as the upload and delete (`canAddEvidence`, `mayDeleteEvidence`); the web app shows those, rather than working out the rules itself.
 - In the web app (`hooks/useEvidence.ts`, `components/execute/EvidencePanel.tsx` and `EvidenceViewer.tsx`), files are added with the button, a drop on the Execute pane, or a pasted screenshot (an image paste anywhere in Execute mode; text pastes are left alone), each a raw upload with progress (XMLHttpRequest). The viewer pauses the hotkeys.
+
+**Issue links** (bug trackers; `routes/issueLinks.ts`, `services/issueLinks.ts`, `packages/core/src/issues`, RFC 03 §5.1; decided with Elliot, 2026-11-30):
+- **Links now, the trackers' APIs later.** A project has at most one tracker (`issue_trackers`): Jira, GitHub, GitLab, Azure DevOps or a custom link template. No credentials are stored and Tessick never calls it. Setting it needs `PROJECT_CREATE` (as editing a project): the Admin Panel's Issue Tracker tab.
+- An issue belongs to a case's execution in a run, like evidence, and names the result it was linked with (`issue_links`). It's a key in the tracker's form (SHOP-12, #12, 12) or any http(s) link; other schemes are refused. Linking needs `EXECUTE_RUN` and a result; closed runs still take links. Removing is for whoever linked it, or `EXECUTE_OVERWRITE`.
+- Execute mode's Issues section (`hooks/useIssueLinks.ts`, `components/execute/IssuesPanel.tsx`): link by key or link, "Linked before" from the case's other runs, and **File a bug**, which opens the tracker's new-issue page filled in (built in the browser, unsaved notes included) and copies the report to the clipboard, since Jira Cloud and Azure DevOps may ignore the address.
+- Results (`issues`), run_summary failures, case_history (and their CSVs) list them; MCP has `link_issue`. The TestLink migration brings the tracker (its addresses only) and the executions' bug ids.
 
 **Custom fields:**
 - A field applies to all projects or to chosen ones (`applies_to_all_projects`, `custom_field_projects`); admins set this with the Projects chips in the Admin Panel (`PUT /admin/custom-fields/:id/projects`). Imports create fields for their project. Which fields a project has always comes from `CustomFieldRepository.listVisibleToProject`.
@@ -337,6 +347,7 @@ These were chosen deliberately; don't reverse them without asking Elliot.
 - A custom-field change made by another admin shows only after the next case or suite switch or a reload; nothing is pushed.
 - `AuditLogRepository` is used only by tests; routes insert audit rows directly.
 - Recharts 2 is deprecated upstream; the Recharts 3 upgrade hasn't been done.
+- Issue trackers: Tessick doesn't create issues through their APIs or show issue titles and status; CI can't send issue keys; links have no webhook event.
 - The TestLink-compatible API can't add cases to a plan or make platforms (Dave's API has no such calls): that's done in Tessick, or by the migration (phase 5).
 - Webhooks:
   - No filters beyond events (e.g. only one plan's runs).

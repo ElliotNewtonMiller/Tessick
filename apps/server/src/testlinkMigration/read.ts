@@ -55,6 +55,8 @@ export interface TestLinkData {
   roles: Array<{ id: number; description: string }>;
   roleRights: Array<{ role_id: number; right: string }>;
   projectRoles: Array<{ user_id: number; testproject_id: number; role_id: number }>;
+  /** Each project's issue tracker: TestLink's type number and its XML config (only its addresses are read from it). */
+  issueTrackers: Array<{ testproject_id: number; name: string; type: number; cfg: string }>;
   /** What exists in TestLink but not in Tessick, so it's counted, not migrated. */
   notMigrated: { requirements: number; attachments: number };
 }
@@ -71,6 +73,12 @@ export interface TestLinkExecution {
   execution_type: number;
   execution_duration: number | null;
   notes: string;
+}
+
+/** A bug id an execution names (execution_bugs). */
+export interface TestLinkBug {
+  execution_id: number;
+  bug_id: string;
 }
 
 export interface TestLinkStepResult {
@@ -100,6 +108,15 @@ export class TestLinkReader {
       return n((await this.rows(text))[0]?.c);
     } catch {
       return 0; // A table an older TestLink doesn't have.
+    }
+  }
+
+  /** Rows of a table an older TestLink may not have: none when it doesn't. */
+  private async optionalRows<T>(text: string, map: (r: Record<string, unknown>) => T): Promise<T[]> {
+    try {
+      return (await this.rows(text)).map(map);
+    } catch {
+      return [];
     }
   }
 
@@ -217,6 +234,10 @@ export class TestLinkReader {
         testproject_id: n(r.testproject_id),
         role_id: n(r.role_id),
       })),
+      issueTrackers: await this.optionalRows(
+        `SELECT pt.testproject_id, it.name, it.type, it.cfg FROM ${t('testproject_issuetracker')} pt JOIN ${t('issuetrackers')} it ON it.id = pt.issuetracker_id`,
+        (r) => ({ testproject_id: n(r.testproject_id), name: str(r.name), type: n(r.type), cfg: str(r.cfg) })
+      ),
       notMigrated: {
         requirements: await this.count(`SELECT COUNT(*) AS c FROM ${t('nodes_hierarchy')} WHERE node_type_id IN (6, 7)`),
         attachments: await this.count(`SELECT COUNT(*) AS c FROM ${t('attachments')}`),
@@ -225,8 +246,8 @@ export class TestLinkReader {
   }
 
   /** A set of plans' executions, oldest first, with their step results. */
-  async executionsOf(planIds: number[]): Promise<{ executions: TestLinkExecution[]; steps: TestLinkStepResult[] }> {
-    if (planIds.length === 0) return { executions: [], steps: [] };
+  async executionsOf(planIds: number[]): Promise<{ executions: TestLinkExecution[]; steps: TestLinkStepResult[]; bugs: TestLinkBug[] }> {
+    if (planIds.length === 0) return { executions: [], steps: [], bugs: [] };
     const list = planIds.map((id) => Number(id)).join(',');
     const executions = (
       await this.rows(
@@ -250,6 +271,11 @@ export class TestLinkReader {
         `SELECT s.execution_id, s.tcstep_id, s.notes, s.status FROM ${this.t('execution_tcsteps')} s JOIN ${this.t('executions')} e ON e.id = s.execution_id WHERE e.testplan_id IN (${list})`
       )
     ).map((r) => ({ execution_id: n(r.execution_id), tcstep_id: n(r.tcstep_id), notes: str(r.notes), status: str(r.status) }));
-    return { executions, steps };
+    // A bug on a step (tcstep_id, TestLink 1.9.16+) is the execution's bug here: Tessick links issues to results.
+    const bugs = await this.optionalRows(
+      `SELECT DISTINCT b.execution_id, b.bug_id FROM ${this.t('execution_bugs')} b JOIN ${this.t('executions')} e ON e.id = b.execution_id WHERE e.testplan_id IN (${list})`,
+      (r) => ({ execution_id: n(r.execution_id), bug_id: str(r.bug_id).trim() })
+    );
+    return { executions, steps, bugs: bugs.filter((b) => b.bug_id) };
   }
 }

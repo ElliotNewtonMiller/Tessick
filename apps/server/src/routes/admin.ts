@@ -410,6 +410,7 @@ export async function registerAdminRoutes(app: FastifyInstance, db: Kysely<Datab
       'USER_CREATED',
       'SSO_ACCOUNT_LINKED',
       'SSO_SETTINGS_CHANGED',
+      'ISSUE_TRACKER_CHANGED',
       'USER_DISABLED',
       'USER_ACTIVATED',
       'ROLE_ASSIGNED',

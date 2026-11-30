@@ -100,7 +100,7 @@ flowchart TD
 - **Different from the plan:**
   - no xstate or mousetrap;
   - `f`/`b` record the verdict immediately instead of leaving it "in progress";
-  - no defect modal;
+  - no defect modal (issue links, added 2026-11-30, are a section of the Execute pane instead);
   - step-level results only through the API, not the web app.
 
 **Verified by:**

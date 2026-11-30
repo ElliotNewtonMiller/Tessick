@@ -2,7 +2,8 @@ import React from "react";
 import { api } from "../../api/routes";
 import { errorMessage } from "../../api/errors";
 import { authHeaders } from "../../utils/session";
-import type { EvidenceItem } from "../../types";
+import type { EvidenceItem, IssueBrief } from "../../types";
+import { IssueChips } from "../IssueChip";
 import { EvidenceViewer } from "../execute/EvidenceViewer";
 import {
   CaseCell,
@@ -51,6 +52,7 @@ interface Failure extends CaseRef {
   runner: Record<string, string> | null;
   /** Evidence files on the case's execution in this run. */
   evidence_count: number;
+  issues?: IssueBrief[];
 }
 
 interface RunSummary {
@@ -318,6 +320,11 @@ export function RunTab({
                       </td>
                       <td style={{ ...tdStyle, color: f.failure_message ? "#fca5a5" : "#94a3b8", maxWidth: 420, wordBreak: "break-word" }}>
                         {f.failure_message || f.notes || <span style={{ color: "#475569" }}>No message</span>}
+                        {f.issues && f.issues.length > 0 && (
+                          <div style={{ marginTop: 4 }}>
+                            <IssueChips issues={f.issues} />
+                          </div>
+                        )}
                       </td>
                       <td style={{ ...tdStyle, whiteSpace: "nowrap", color: "#94a3b8" }}>
                         {f.tested_by ?? "—"}

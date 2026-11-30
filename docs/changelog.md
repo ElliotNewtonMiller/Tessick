@@ -4820,3 +4820,40 @@ The OpenAPI test now accepts a 302 as the success answer for the two SSO redirec
 
 The live check caught one bug: `?sso_error` was read and cleared inside a state initializer, which React's StrictMode runs twice, so no message showed. It's now cleared in an effect.
 
+
+## Issue tracker links: Jira, GitHub, GitLab, Azure DevOps (2026-11-30)
+
+**What:** testers can link the bugs they file to a failed case, and file them from Execute mode.
+- **A project's tracker** (`issue_trackers`, migration 020; `routes/issueLinks.ts`): Jira, GitHub Issues, GitLab Issues, Azure DevOps, or a custom one by its link addresses (`{id}`, and optionally `{title}`/`{body}` for its new-issue page). Set in a new Admin Panel tab, **🐞 Issue Tracker**, with a project picker, a live preview of how a key becomes a link, and **Try the new-issue page**. Setting it needs `PROJECT_CREATE` (as editing a project), which now also opens the Admin Panel; changes write `ISSUE_TRACKER_CHANGED` to the Security Audit Log. Routes: `GET`/`PUT`/`DELETE /projects/{projectId}/issue-tracker`.
+- **Issue links** (`issue_links`): an issue belongs to a case's execution in a run, like evidence, and names the result it was linked with.
+  - A key in the tracker's form (`SHOP-12`, or `12` with a project key; `#12` or `acme/api#5`; `12` for Azure DevOps), or a link: the tracker's own links become its key, any other http(s) link is kept as itself, other schemes are refused (`400 INVALID_ISSUE`).
+  - Needs `EXECUTE_RUN` and a result for the case (`409 NO_RESULT_TO_ATTACH`); a retired case is refused; a closed run still takes links. The same issue again is answered, not added; at most 20 per execution (`ISSUE_LINK_LIMIT`).
+  - Removing is for whoever linked it, or `EXECUTE_OVERWRITE`.
+  - Routes: `GET`/`POST /runs/{runId}/cases/{caseId}/issues` (with `earlier`, the case's issues in its other runs, and `can_add`), `DELETE /issue-links/{issueLinkId}`.
+- **Execute mode's Issues section** (`hooks/useIssueLinks.ts`, `components/execute/IssuesPanel.tsx`), between Notes and Evidence: chips that open each issue, a "Link an issue" box, **Linked before** with **+ Link here too**, and **🐞 File a bug in {tracker}**. File a bug opens the tracker's new-issue page in a new tab, filled in with the case, its steps, the run, the verdict and the notes being typed, plus a link back to the case in Reports. It's built in the browser (`packages/core/src/issues`, shared with the server) and cut to stay under 7,000 characters. The whole report is copied to the clipboard too.
+- **Where issues show:** `issues` on each result (results API), run_summary failures and case_history rows (and their CSVs, as an `issues` column), chips in the Reports run summary and case history, and MCP: the report tools, plus a new write tool `link_issue`.
+- **TestLink database migration:** each project's tracker is brought from its config's addresses only (`uriview`, `uribase`, `projectkey`; never its credentials), and the executions' bug ids become issue links (`created_via: MIGRATION`). The migration's old warning about attachments ("Tessick has no file storage") now says to add them again as evidence.
+
+**Why:** TestLink teams expect bug ids on executions, and it's the main thing Kiwi TCMS has that Tessick lacked. Decided with Elliot: **links now, the trackers' APIs later** (no credentials stored; creating issues and showing their status can be added per tracker without changing the data); trackers known by name: Jira, GitHub, GitLab and Azure DevOps, plus a custom template; issues belong to a case's execution in a run, like evidence.
+
+**Defaults chosen in the plan:**
+- The tracker is set with `PROJECT_CREATE`, in the Admin Panel like webhooks.
+- Links are allowed after a run closes: a link is a pointer and changes no verdict.
+- File a bug always copies the report as well: prefilling is documented for GitHub, GitLab and Jira Data Center, not for Jira Cloud or Azure DevOps.
+- Links aren't audited (the tracker settings are); each row records who, how and when.
+- Not in this change: the trackers' APIs, issue keys from CI, a webhook event, issue keys in report emails, a TestLink-compatible `bugid`, a queue marker.
+
+**Tests:**
+- `packages/core/tests/issues.test.ts`: settings checks, each tracker's keys and links, refusing other schemes, the reports in Markdown and plain text, each new-issue address, and the length cap.
+- `apps/server/tests/issue_links.test.ts`: tracker permissions, validation and audit; linking by key and link, duplicates, no result, retired cases, closed runs, the limit; who may unlink; "earlier"; issues in results, run_summary (and its CSV) and case_history; cascades when a run or project goes; no tracker; MCP `link_issue`.
+- `testlink_migration.test.ts`: the tracker and bug ids brought, the config's password never stored, a second run adding nothing; `trackerFromTestLink` for GitHub, GitLab, custom, Jira without `uriview`, and unusable configs.
+- `app.smoke.test.tsx`: File a bug's GitHub address and clipboard text, linking, Link here too, and removing.
+- `openapi.test.ts` (144 routes), `mcp.test.ts` (the tool list) and `reports.test.ts` (the CSV header) updated.
+
+**Verified live** (the agent's tab at `127.0.0.1:3000`, the Report Demo loaded):
+- set a GitHub tracker in the new tab (its `/issues` address tidied, the preview right), and tried a custom one (the missing-`{id}` message, then the preview);
+- in Execute mode, typed notes on DEMO-2 and clicked File a bug: the opened address (captured in the page) was GitHub's new-issue page with the title and a body holding the notes, the step and a link back, and the same text was copied;
+- linked `#12` and a plain bug link, and saw both chips; in Run 1.0.7 "Linked before" listed them, **+ Link here too** linked `#12`, and × removed it;
+- the Reports run summary showed both chips on DEMO-2's failure, and its case history showed them on the right result.
+
+The live check led to one change: the tracker form's preview said "url is required" before anything was typed; it now asks to fill in the fields, and names fields by their labels.

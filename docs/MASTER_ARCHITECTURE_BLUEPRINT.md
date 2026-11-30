@@ -100,7 +100,8 @@ See [RFC 02](./rfc_02_ux_density_and_hotkeys.md). In brief:
 - **Export:** suite and case definitions, or a run's results, as JSON or CSV.
 - **Evidence:** screenshots, videos, logs and Playwright traces per executed case, from the web app, the API (including CI batches, upload links and JUnit attachments) and MCP. Files are recognised by their contents and stored on disk or in S3-compatible storage ([RFC 03 §5](./rfc_03_api_and_xml_contracts.md)).
 - **TestLink:** a TestLink-compatible REST API for existing TestLink clients and scripts, and a migration from TestLink's database that keeps its ids ([RFC 03 §7.4](./rfc_03_api_and_xml_contracts.md), [testlink_compat_api.md](./testlink_compat_api.md)).
-- **Not built:** the retention purge, and malware scanning of evidence ([RFC 03 §5](./rfc_03_api_and_xml_contracts.md)).
+- **Issue links:** a project names its bug tracker (Jira, GitHub, GitLab, Azure DevOps or a custom link template); testers link issues to a case's execution in a run, and File a bug opens the tracker's new-issue page filled in. Tessick stores keys and links, never tracker credentials ([RFC 03 §5.1](./rfc_03_api_and_xml_contracts.md)).
+- **Not built:** creating issues through the trackers' APIs, the retention purge, and malware scanning of evidence ([RFC 03 §5](./rfc_03_api_and_xml_contracts.md)).
 
 ---
 

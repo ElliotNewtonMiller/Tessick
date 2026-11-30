@@ -34,7 +34,7 @@ Permissions are string constants named `<DOMAIN>_<ACTION>`, e.g. `SPEC_APPROVE`,
 | `USER_MANAGE` | Administration | Create users, assign roles and overrides, reset passwords, edit role templates, view the security audit log. | **HIGH** |
 | `API_TOKEN_MANAGE` | Administration | Create and revoke machine API tokens for a project. | **HIGH** |
 | `CUSTOM_FIELD_MANAGE` | Administration | Create, edit and delete global custom field definitions. | **MEDIUM** |
-| `PROJECT_CREATE` | Projects | Create projects, and edit a project's name, prefix and description. | **HIGH** |
+| `PROJECT_CREATE` | Projects | Create projects, and edit a project's name, prefix, description and issue tracker. | **HIGH** |
 | `PROJECT_DELETE` | Projects | Delete a project and everything in it (after a confirmation). | **CRITICAL** |
 | `SPEC_VIEW` | Specifications | View test suites, test cases, steps and custom field values, and read reports. | **LOW** |
 | `SPEC_CREATE` | Specifications | Create test suites and test cases. | **MEDIUM** |
@@ -300,7 +300,7 @@ Actions written today, by area. The Admin Panel's Security Audit Log shows those
 | Sign-in security | `CREDENTIALS_CHANGED`, `PASSWORD_RESET`, `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED` |
 | API tokens | `API_TOKEN_GENERATED`, `API_TOKEN_REVOKED` |
 | TestLink API keys | `TESTLINK_KEY_CREATED`, `TESTLINK_KEY_REVOKED`; `TESTLINK_SWAG_SAVED` (the SWAG file replaced); `TESTLINK_MIGRATED` (a project moved from TestLink's database) |
-| Projects | `PROJECT_CREATED`, `PROJECT_UPDATED`, `PROJECT_DELETED` |
+| Projects | `PROJECT_CREATED`, `PROJECT_UPDATED`, `PROJECT_DELETED`, `ISSUE_TRACKER_CHANGED` (the project's bug tracker set, changed or removed; shown in the Security Audit Log) |
 | Specifications | `SUITE_CREATED`, `SUITE_UPDATED`, `SUITE_DELETED`, `CASE_CREATED`, `CASE_UPDATED`, `CASE_DELETED`, `CASE_DRAFT_CREATED`, `CASE_VERSION_UPDATED`, `CASE_VERSION_APPROVED`, `CASE_VERSION_DEPRECATED`, `CASE_VERSION_RESTORED`, `SPEC_ITEMS_MOVED` |
 | Plan membership | `PLAN_CASE_ADDED`, `PLAN_CASE_REMOVED`, `PLAN_CASE_RETIRED`, `PLAN_CASE_CASCADE_ADD`, `PLAN_CASE_CASCADE_REMOVE` |
 | Evidence | `EVIDENCE_ADDED` (every file, with its SHA-256; shown in the Security Audit Log grouped by uploader, run and hour, each one listed by `?action=EVIDENCE_ADDED`), `EVIDENCE_DELETED` (shown one by one) |

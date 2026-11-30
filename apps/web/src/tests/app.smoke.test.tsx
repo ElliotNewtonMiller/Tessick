@@ -94,6 +94,7 @@ function installApi(opts: {
   let recorded = false;
   let duplicated = false;
   let evidence = EVIDENCE;
+  let issueLinks: Array<Record<string, unknown>> = [];
   const json = (data: unknown, status = 200) =>
     Promise.resolve(new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } }));
   const fake = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
@@ -119,6 +120,25 @@ function installApi(opts: {
       return recorded
         ? json({ evidence, can_add: { allowed: true, code: null, reason: null } })
         : json({ evidence: [], can_add: { allowed: false, code: 'NO_RESULT_TO_ATTACH', reason: 'Record a result for the case in this run first: evidence documents a result.' } });
+    }
+    if (p === '/api/v1/projects/prj-1/issue-tracker') {
+      return json({ issue_tracker: { kind: 'GITHUB', label: 'GitHub', settings: { url: 'https://github.com/acme/shop' }, updated_at: T } });
+    }
+    if (/^\/api\/v1\/runs\/bld-1\/cases\/cas-\d+\/issues$/.test(p) && method === 'GET') {
+      const earlier = [{ issue_key: '#7', url: 'https://github.com/acme/shop/issues/7', test_run_id: 'bld-0', run_name: 'Run 0', created_at: T }];
+      return recorded
+        ? json({ issue_links: issueLinks, earlier, can_add: { allowed: true, code: null, reason: null } })
+        : json({ issue_links: [], earlier, can_add: { allowed: false, code: 'NO_RESULT_TO_ATTACH', reason: 'Record a result for the case in this run first: an issue link documents a result.' } });
+    }
+    if (/^\/api\/v1\/runs\/bld-1\/cases\/cas-\d+\/issues$/.test(p) && method === 'POST') {
+      const n = String(body.issue).replace(/^#/, '');
+      const link = { id: `iss-${n}`, test_result_id: 'exe-1', issue_key: `#${n}`, url: `https://github.com/acme/shop/issues/${n}`, tracker_kind: 'GITHUB', created_by: 'admin', created_via: 'UI', created_at: T, can_delete: true };
+      issueLinks = [...issueLinks, link];
+      return json({ issue_link: { ...link, duplicate: false } }, 201);
+    }
+    if (/^\/api\/v1\/issue-links\/iss-\d+$/.test(p) && method === 'DELETE') {
+      issueLinks = issueLinks.filter((l) => p !== `/api/v1/issue-links/${l.id}`);
+      return Promise.resolve(new Response(null, { status: 204 }));
     }
     if (/^\/api\/v1\/evidence\/evd-\d+$/.test(p) && method === 'DELETE') {
       evidence = evidence.filter((e) => p !== `/api/v1/evidence/${e.id}`);
@@ -415,5 +435,50 @@ describe('App smoke tests', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/v1/evidence/evd-2')).toBe(true));
     await waitFor(() => expect(within(panel).queryByRole('button', { name: 'Open console.log' })).toBeNull());
     expect(within(panel).getByText('Evidence (1)')).toBeTruthy();
+  });
+
+  it("Execute mode's Issues section: File a bug opens the tracker's new-issue page filled in, and issues link and unlink", async () => {
+    const open = vi.fn();
+    vi.stubGlobal('open', open);
+    window.open = open as unknown as typeof window.open;
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    await renderSignedIn();
+    fireEvent.click(screen.getByRole('button', { name: /^Execute$/ }));
+    const panel = await screen.findByTestId('issues-panel');
+    await waitFor(() => expect((within(panel).getByRole('textbox', { name: 'Link an issue' }) as HTMLInputElement).placeholder).toMatch(/an issue link documents a result/));
+    expect(within(panel).getByText('(Run 0)')).toBeTruthy();
+
+    // Fail, type notes, then File a bug: GitHub's new-issue page with the case, its steps and the notes.
+    fireEvent.click(screen.getByRole('button', { name: /^Fail$/ }));
+    const notes = (await screen.findByPlaceholderText(/Type execution details/)) as HTMLTextAreaElement;
+    fireEvent.change(notes, { target: { value: 'The save button does nothing' } });
+    fireEvent.click(within(panel).getByRole('button', { name: /File a bug in GitHub/ }));
+    expect(open).toHaveBeenCalledTimes(1);
+    const opened = new URL(open.mock.calls[0][0] as string);
+    expect(opened.origin + opened.pathname).toBe('https://github.com/acme/shop/issues/new');
+    expect(opened.searchParams.get('title')).toBe('Failed: SMK-1 Log in with a password');
+    const report = opened.searchParams.get('body')!;
+    expect(report).toContain('**Run:** Run 1 (plan: Regression)');
+    expect(report).toContain('### What happened\nThe save button does nothing');
+    expect(report).toContain('1. Open screen 1\n   *Expected:* It opens');
+    expect(report).toMatch(/\[View in Tessick\]\(http:\/\/localhost(:\d+)?\/#\/reports\/run\?project=prj-1&plan=pln-1&run=bld-1&case=cas-1\)/);
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Failed: SMK-1 Log in with a password\n\n**Test case:** SMK-1'));
+
+    // Link the new issue by its number; then the earlier one too; then remove one.
+    const input = within(panel).getByRole('textbox', { name: 'Link an issue' }) as HTMLInputElement;
+    await waitFor(() => expect(input.disabled).toBe(false));
+    fireEvent.change(input, { target: { value: '#12' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Link' }));
+    await within(panel).findByRole('link', { name: '#12 ↗' });
+    expect(calls.find((c) => c.method === 'POST' && c.path.endsWith('/issues'))?.body).toEqual({ issue: '#12' });
+    expect(within(panel).getByRole('link', { name: '#12 ↗' }).getAttribute('href')).toBe('https://github.com/acme/shop/issues/12');
+    fireEvent.click(within(panel).getByRole('button', { name: /Link here too/ }));
+    await within(panel).findByRole('link', { name: '#7 ↗' });
+    expect(within(panel).queryByText('(Run 0)')).toBeNull();
+    expect(within(panel).getByText('Issues (2)')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Remove #12' }));
+    await waitFor(() => expect(within(panel).queryByRole('link', { name: '#12 ↗' })).toBeNull());
+    expect(calls.some((c) => c.method === 'DELETE' && c.path === '/api/v1/issue-links/iss-12')).toBe(true);
   });
 });

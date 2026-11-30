@@ -10,7 +10,7 @@ This guide takes your test cases and test plans out of TestLink and into Tessick
 | **Suites, cases, steps** | Yes | Yes, with every version |
 | **Custom fields and keywords** | Yes | Yes |
 | **Test plans** | Yes, each plan's cases ([below](#3-import-your-test-plans)) | Yes |
-| **Builds, results history** | No | Yes |
+| **Builds, results history** | No | Yes, with the bugs linked to each result and the project's issue tracker |
 | **Users, roles, TestLink API keys** | No | Yes (passwords are set again) |
 | **Requirements, attachments** | No | No |
 

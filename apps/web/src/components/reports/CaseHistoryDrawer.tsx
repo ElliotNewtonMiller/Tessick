@@ -1,5 +1,6 @@
 import React from "react";
 import { ErrorNote, Kpi, Loading, VerdictPill, buttonStyle, downloadReportCsv, fmtMs, fmtWhen, pct, runLabel, runReport, type CaseRef } from "./shared";
+import { IssueChips } from "../IssueChip";
 
 interface HistoryResult {
   test_result_id: string;
@@ -16,6 +17,7 @@ interface HistoryResult {
   stack_trace: string | null;
   environment: Record<string, string> | null;
   runner: Record<string, string> | null;
+  issues?: Array<{ key: string; url: string | null }>;
 }
 
 interface CaseHistory {
@@ -173,6 +175,11 @@ export function CaseHistoryDrawer({ projectId, caseId, onClose, onOpenInSpec }: 
                         </div>
                         {error && <div style={{ fontSize: "12px", color: "#fca5a5", marginTop: 4, wordBreak: "break-word" }}>{error}</div>}
                         {e.notes && e.notes !== error && <div style={{ fontSize: "12px", color: "#cbd5e1", marginTop: 4, wordBreak: "break-word" }}>{e.notes}</div>}
+                        {e.issues && e.issues.length > 0 && (
+                          <div style={{ marginTop: 6 }}>
+                            <IssueChips issues={e.issues} />
+                          </div>
+                        )}
                         {e.stack_trace && (
                           <>
                             <button

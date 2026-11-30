@@ -5,7 +5,7 @@ export interface PermissionFlags {
   hasExecuteRunPermission: boolean;
   hasRunManagePermission: boolean;
   hasUserManagePermission: boolean;
-  /** The Admin Panel holds users/roles, custom fields, API tokens and webhooks -- open to anyone
+  /** The Admin Panel holds users/roles, custom fields, API tokens, webhooks and issue trackers -- open to anyone
    * who manages any of them (each tab is then shown only to those with its permission). */
   hasAdminPanelAccess: boolean;
   hasProjectCreatePermission: boolean;
@@ -33,7 +33,8 @@ export function permissionFlags(permissions: string[]): PermissionFlags {
       hasUserManagePermission ||
       permissions.includes("CUSTOM_FIELD_MANAGE") ||
       permissions.includes("API_TOKEN_MANAGE") ||
-      permissions.includes("WEBHOOK_MANAGE"),
+      permissions.includes("WEBHOOK_MANAGE") ||
+      permissions.includes("PROJECT_CREATE"),
     hasProjectCreatePermission: has("PROJECT_CREATE"),
     hasProjectDeletePermission: has("PROJECT_DELETE"),
     hasPlanManagePermission: has("PLAN_MANAGE"),

@@ -95,6 +95,35 @@ export interface CustomFieldValueEntry {
 }
 
 /** A file of evidence on a case's execution in a run (GET /runs/:runId/cases/:caseId/evidence). */
+/** An issue linked to a case's execution in a run (GET /runs/:runId/cases/:caseId/issues). */
+export interface IssueLinkItem {
+  id: string;
+  test_result_id: string;
+  issue_key: string;
+  url: string | null;
+  tracker_kind: string | null;
+  created_by: string;
+  created_via: string;
+  created_at: string;
+  /** In a case's list: whether you may remove it. */
+  can_delete?: boolean;
+}
+
+/** An issue linked to the case in another run ("Linked before"). */
+export interface EarlierIssue {
+  issue_key: string;
+  url: string | null;
+  test_run_id: string;
+  run_name: string;
+  created_at: string;
+}
+
+/** An issue as reports and results list it. */
+export interface IssueBrief {
+  key: string;
+  url: string | null;
+}
+
 export interface EvidenceItem {
   id: string;
   test_case_id: string | null;

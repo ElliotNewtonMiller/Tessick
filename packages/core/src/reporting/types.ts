@@ -37,6 +37,8 @@ export interface ReportFailure extends ReportCaseRef {
   runner: Record<string, string> | null;
   /** Evidence files (screenshots, videos, logs, traces) on the case's execution in the run. */
   evidence_count: number;
+  /** Issues linked to the case's execution in the run (oldest first). */
+  issues: Array<{ key: string; url: string | null }>;
 }
 
 export type ListedDiffBucket = Exclude<DiffBucket, 'unchanged'>;

@@ -376,6 +376,31 @@ export function writeTools({ db, requireProject, findCase }: WriteToolDeps): Too
       },
     },
     {
+      name: 'link_issue',
+      description:
+        "Link a bug to a case's result in a test run, after it's been filed in the project's tracker: a key such as SHOP-12 (Jira), #12 (GitHub, GitLab) or 12 (Azure DevOps), or a link to the issue. The case needs a result in the run. Linking the same issue again changes nothing. Run summaries and case history then list it.",
+      write: { permissions: ['EXECUTE_RUN'], idempotent: true },
+      inputSchema: {
+        type: 'object',
+        properties: {
+          project_id: projectId,
+          test_run_id: { type: 'string', description: 'See list_plans_and_runs.' },
+          test_case_id: caseRef,
+          issue: { type: 'string', description: 'The issue key or link.' },
+        },
+        required: ['project_id', 'test_run_id', 'test_case_id', 'issue'],
+        additionalProperties: false,
+      },
+      run: async (args, user, request) => {
+        const project = await requireProject(user, args.project_id);
+        const runId = await runInProject(args.test_run_id, project);
+        const testCase = await findCase(project, String(args.test_case_id ?? ''));
+        const out = await call(request, 'POST', `/api/v1/runs/${runId}/cases/${testCase.id}/issues`, { issue: args.issue });
+        const link = out.issue_link;
+        return json({ issue: { key: link.issue_key, url: link.url, already_linked: link.duplicate === true }, test_case_id: testCase.external_id, test_result_id: link.test_result_id });
+      },
+    },
+    {
       name: 'update_plan_cases',
       description:
         "Add cases to a test plan and/or remove them (up to 500 each). Only approved cases can be added. Removing a case that already has results is refused unless retire_if_has_results is true, which retires it: its past results stay in their runs, and later runs leave it out. Each case succeeds or fails on its own.",

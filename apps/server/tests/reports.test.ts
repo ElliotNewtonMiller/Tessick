@@ -282,7 +282,7 @@ describe('Reports: catalog-driven report API', () => {
       expect(csv.statusCode).toBe(200);
       expect(csv.headers['content-type']).toContain('text/csv');
       const lines = csv.payload.trim().split('\r\n');
-      expect(lines[0]).toBe('external_id,title,suite_path,verdict,previous_verdict,change,failure_message,notes,failing_since,flaky,attempts,executed_at,tested_by,evidence_count,test_case_id');
+      expect(lines[0]).toBe('external_id,title,suite_path,verdict,previous_verdict,change,failure_message,notes,failing_since,flaky,attempts,executed_at,tested_by,evidence_count,issues,test_case_id');
       expect(lines).toHaveLength(11);
       expect(lines.find((l: string) => l.startsWith('SHOP-101,'))).toContain(',FAILED,PASSED,new_failure,boom,');
     });

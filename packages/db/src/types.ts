@@ -346,6 +346,8 @@ export interface Database {
   evidence: EvidenceTable;
   storage_deletions: StorageDeletionsTable;
   evidence_uploads: EvidenceUploadsTable;
+  issue_trackers: IssueTrackersTable;
+  issue_links: IssueLinksTable;
 }
 
 /** TestLink's numeric id for a Tessick row, in its id space (migration 016; testlinkCompat). */
@@ -393,6 +395,32 @@ export interface EvidenceTable {
   actor_type: string;
   uploaded_via: string; // 'UI' | 'API' | 'MCP'
   after_close: Generated<boolean>;
+  created_at: string;
+}
+
+/** A project's issue tracker (migration 020). `settings` is JSON (packages/core/src/issues). */
+export interface IssueTrackersTable {
+  project_id: string;
+  kind: string; // 'JIRA' | 'GITHUB' | 'GITLAB' | 'AZURE_DEVOPS' | 'CUSTOM'
+  settings: string;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** An issue linked to a case's execution in a run (migration 020; routes/issueLinks.ts). */
+export interface IssueLinksTable {
+  id: string;
+  project_id: string;
+  test_run_id: string;
+  test_plan_case_id: string;
+  test_result_id: string;
+  issue_key: string;
+  url: string | null;
+  tracker_kind: string | null;
+  created_by: string;
+  actor_type: string;
+  created_via: string; // 'UI' | 'API' | 'MCP' | 'MIGRATION'
   created_at: string;
 }
 

@@ -1,6 +1,6 @@
 import type { Kysely } from 'kysely';
 import type { Database, TestSuiteNode, FinalResultRow, CustomFieldDefinition } from '@tessick/db';
-import { decodeCursor } from '@tessick/db';
+import { decodeCursor, IssueLinkRepository } from '@tessick/db';
 import {
   TestRunRepository,
   CustomFieldRepository,
@@ -379,6 +379,17 @@ export class ReportService {
           .execute()
       ).map((r) => [r.test_case_id, Number(r.n)])
     );
+    const issuesByCase = new Map<string, Array<{ key: string; url: string | null }>>();
+    for (const row of await this.db
+      .selectFrom('issue_links')
+      .innerJoin('test_plan_cases', 'test_plan_cases.id', 'issue_links.test_plan_case_id')
+      .select(['test_plan_cases.test_case_id', 'issue_links.issue_key', 'issue_links.url'])
+      .where('issue_links.test_run_id', '=', run.id)
+      .orderBy('issue_links.created_at')
+      .orderBy('issue_links.id')
+      .execute()) {
+      issuesByCase.set(row.test_case_id, [...(issuesByCase.get(row.test_case_id) ?? []), { key: row.issue_key, url: row.url }]);
+    }
     const allFailures: ReportFailure[] = headRows
       .filter((r) => isFailing(r.verdict))
       .map((r) => {
@@ -398,6 +409,7 @@ export class ReportService {
           flaky,
           runner: parseJson(r.runner),
           evidence_count: evidenceCounts.get(r.test_case_id) ?? 0,
+          issues: issuesByCase.get(r.test_case_id) ?? [],
         };
       });
     const rank = (id: string) => ({ new_failure: 0, still_failing: 1 } as Record<string, number>)[diff.bucketByCase.get(id) ?? ''] ?? 2;
@@ -440,13 +452,14 @@ export class ReportService {
           executed_at: r.executed_at ?? '',
           tested_by: r.tester_id ? names.get(r.tester_id) ?? r.tester_id : '',
           evidence_count: evidenceCounts.get(r.test_case_id) ?? 0,
+          issues: (issuesByCase.get(r.test_case_id) ?? []).map((i) => i.key).join(' '),
         };
       })
       .sort(byExternalId);
     return {
       data,
       csv: {
-        columns: ['external_id', 'title', 'suite_path', 'verdict', 'previous_verdict', 'change', 'failure_message', 'notes', 'failing_since', 'flaky', 'attempts', 'executed_at', 'tested_by', 'evidence_count', 'test_case_id'],
+        columns: ['external_id', 'title', 'suite_path', 'verdict', 'previous_verdict', 'change', 'failure_message', 'notes', 'failing_since', 'flaky', 'attempts', 'executed_at', 'tested_by', 'evidence_count', 'issues', 'test_case_id'],
         rows: csvRows,
       },
     };
@@ -466,6 +479,7 @@ export class ReportService {
       this.resultRepo.getCaseVerdictTimeline(testCase.id),
     ]);
     const names = await this.actorNames(page.rows.map((r) => r.tester_id));
+    const issues = await new IssueLinkRepository(this.db).listForResults(page.rows.map((r) => r.test_result_id));
     const results = page.rows.map((r) => ({
       test_result_id: r.test_result_id,
       executed_at: r.executed_at,
@@ -482,6 +496,7 @@ export class ReportService {
       stack_trace: r.stack_trace,
       environment: parseJson(r.environment),
       runner: parseJson(r.runner),
+      issues: (issues.get(r.test_result_id) ?? []).map((i) => ({ key: i.issue_key, url: i.url })),
     }));
 
     const data = {
@@ -501,8 +516,8 @@ export class ReportService {
     return {
       data,
       csv: {
-        columns: ['executed_at', 'verdict', 'run', 'plan', 'version_number', 'duration_ms', 'tested_by', 'source', 'failure_message', 'notes', 'runner', 'environment'],
-        rows: results.map((e) => ({ ...e, run: e.run.name, plan: e.plan.name })),
+        columns: ['executed_at', 'verdict', 'run', 'plan', 'version_number', 'duration_ms', 'tested_by', 'source', 'failure_message', 'notes', 'issues', 'runner', 'environment'],
+        rows: results.map((e) => ({ ...e, run: e.run.name, plan: e.plan.name, issues: e.issues.map((i) => i.key).join(' ') })),
       },
     };
   }

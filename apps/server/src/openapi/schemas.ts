@@ -499,7 +499,7 @@ export const SHARED_SCHEMAS: Schema[] = [
     $id: 'RunResult',
     type: 'object',
     description: 'A result recorded in a run, with its case, the version it was recorded against, who recorded it and its step results.',
-    required: ['id', 'test_run_id', 'test_plan_case_id', 'test_case_id', 'external_id', 'title', 'test_case_version_id', 'version_number', 'verdict', 'status', 'duration_ms', 'notes', 'failure_message', 'stack_trace', 'environment', 'runner', 'source', 'tester_id', 'tested_by', 'executed_at', 'created_at', 'step_results', 'evidence'],
+    required: ['id', 'test_run_id', 'test_plan_case_id', 'test_case_id', 'external_id', 'title', 'test_case_version_id', 'version_number', 'verdict', 'status', 'duration_ms', 'notes', 'failure_message', 'stack_trace', 'environment', 'runner', 'source', 'tester_id', 'tested_by', 'executed_at', 'created_at', 'step_results', 'evidence', 'issues'],
     properties: {
       id: str('The result id (test_result_id)'),
       test_run_id: str(),
@@ -531,6 +531,11 @@ export const SHARED_SCHEMAS: Schema[] = [
         },
       },
       evidence: { type: 'array', description: 'The evidence added with this result (screenshots, videos, logs, traces)', items: { $ref: 'Evidence#' } },
+      issues: {
+        type: 'array',
+        description: "The issues linked with this result, in the project's tracker or as plain links",
+        items: { type: 'object', required: ['key', 'url'], properties: { key: str(), url: nullableStr() } },
+      },
     },
   },
   {

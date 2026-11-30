@@ -59,7 +59,7 @@ declare module 'fastify' {
  *
  * The project comes from every id the request names:
  * - path params `:projectId`, `:planId`, `:runId`, `:caseId`, `:suiteId`, `:versionId`,
- *   `:scheduleId`, `:tokenId`, `:resultId`, `:webhookId`, `:deliveryId` (a case may be named by its readable id, e.g. SHOP-12);
+ *   `:scheduleId`, `:tokenId`, `:resultId`, `:webhookId`, `:deliveryId`, `:evidenceId`, `:uploadId`, `:issueLinkId` (a case may be named by its readable id, e.g. SHOP-12);
  * - `project_id`, `test_plan_id`, `test_run_id`, `test_case_id`, `test_suite_id` in the query or
  *   JSON body.
  * They must all belong to the same project, or the request is refused (`PROJECTS_DIFFER`) -- so a
@@ -121,6 +121,7 @@ export async function resolveRequestProject(request: FastifyRequest, db: Kysely<
     );
   }
   if (params.evidenceId) add(await db.selectFrom('evidence').select('project_id').where('id', '=', params.evidenceId).executeTakeFirst());
+  if (params.issueLinkId) add(await db.selectFrom('issue_links').select('project_id').where('id', '=', params.issueLinkId).executeTakeFirst());
   if (params.uploadId) add(await db.selectFrom('evidence_uploads').select('project_id').where('id', '=', params.uploadId).executeTakeFirst());
   if (params.resultId) {
     add(
@@ -190,7 +191,7 @@ export async function apiTokenIssuerAccess(
 }
 
 /** A route address names a project item when it has one of these parameters. */
-const PROJECT_ROUTE_PARAM = /:(projectId|planId|runId|resultId|caseId|suiteId|versionId|scheduleId|tokenId|webhookId|deliveryId|evidenceId|uploadId)\b/;
+const PROJECT_ROUTE_PARAM = /:(projectId|planId|runId|resultId|caseId|suiteId|versionId|scheduleId|tokenId|webhookId|deliveryId|evidenceId|uploadId|issueLinkId)\b/;
 /** The routes outside any project that a token may still use: each stays within the token's project. */
 /**
  * For a caller using an API token: which token it is, and that it sees only its own project. Added

@@ -18,7 +18,7 @@ TestLink's primary operational flaw is fragmented navigation requiring multi-pag
 
 ### Core Objectives
 1. **Zero-Latency Execution:** Instantaneous (<50ms) UI updates upon keypress with optimistic local state rendering.
-2. **Keyboard-First Workflow:** Moving through the queue, recording verdicts and writing notes without touching the mouse. (Step-by-step verdicts and defect linking were planned but aren't built.)
+2. **Keyboard-First Workflow:** Moving through the queue, recording verdicts and writing notes without touching the mouse. (Step-by-step verdicts were planned but aren't built. Defect linking is the Execute pane's Issues section, by mouse or by typing a key; it has no hotkey.)
 3. **High-Density Workspace:** Strict **32px row height** tabular layout and **28px tree node** standard to maximize visible screen real estate.
 4. **Collision-Free Ergonomics:** Automatic deactivation of single-key shortcuts when typing in inputs/textareas without requiring manual `Esc` disengagement.
 
@@ -325,7 +325,8 @@ Verdicts are never shown by color alone: each has a letter (`P`, `F`, `B`, `S`, 
 | **Hotkeys pause while typing** | Built. |
 | **Hotkey badge** (ACTIVE, TYPING MODE, READ ONLY, OFF) | Built. |
 | **Letter verdict badges** | Built; dark theme only. |
-| **Step-level verdicts, defect linking, light theme** | Not built. |
+| **Step-level verdicts, light theme** | Not built. |
+| **Defect linking** | Built as issue links (RFC 03 §5.1): the Issues section under Notes, with File a bug. No hotkey. |
 
 ## 10. Summary
 

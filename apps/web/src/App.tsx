@@ -31,6 +31,7 @@ import { PublicDemoBanner } from "./components/layout/PublicDemoBanner";
 import { ExecutionPane } from "./components/execute/ExecutionPane";
 import { EvidenceViewer } from "./components/execute/EvidenceViewer";
 import { useEvidence } from "./hooks/useEvidence";
+import { useIssueLinks } from "./hooks/useIssueLinks";
 import { useExecutionWorkspace } from "./hooks/useExecutionWorkspace";
 import { useCaseSearch } from "./hooks/useCaseSearch";
 import { useExecution } from "./hooks/useExecution";
@@ -222,6 +223,17 @@ export default function App() {
   // Execute mode: the active case's evidence (screenshots, videos, logs, traces) and its viewer.
   const evidence = useEvidence({
     workspaceMode,
+    runId: selectedRunId,
+    runStatus: scope.selectedRun?.status,
+    activeCase: execution.activeCase,
+    resultsRecorded: execution.resultsRecorded,
+    showToast,
+    onAuthExpired: handleAuthExpiry,
+  });
+  // Execute mode: the bugs linked to the active case's execution, and filing one.
+  const issues = useIssueLinks({
+    workspaceMode,
+    projectId: selectedProjectId,
     runId: selectedRunId,
     runStatus: scope.selectedRun?.status,
     activeCase: execution.activeCase,
@@ -731,7 +743,7 @@ export default function App() {
                 </div>
               )
             ) : (
-              <ExecutionPane execution={execution} executionWorkspace={executionWorkspace} evidence={evidence} />
+              <ExecutionPane execution={execution} executionWorkspace={executionWorkspace} evidence={evidence} issues={issues} />
             )}
           </div>
         </div>

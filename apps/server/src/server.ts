@@ -51,6 +51,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createStorage, type StorageProvider } from './storage/index.js';
 import { registerEvidenceRoutes } from './routes/evidence.js';
+import { registerIssueLinkRoutes } from './routes/issueLinks.js';
 import { runStorageSweep } from './services/storageSweeper.js';
 import { registerInstanceRoute } from './routes/instance.js';
 import { loadDemoProject, demoBanner } from './demo/demoMode.js';
@@ -242,6 +243,7 @@ export async function createServer(
   await registerEmailAdminRoutes(app, db, jwtSecret);
   await registerResultRoutes(app, db, jwtSecret);
   await registerEvidenceRoutes(app, db, jwtSecret);
+  await registerIssueLinkRoutes(app, db, jwtSecret);
 
 
   // GET /api/v1/health, for load balancers and uptime monitors (observability.ts).

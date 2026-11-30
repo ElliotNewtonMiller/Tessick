@@ -23,12 +23,15 @@ import { kyselySource, type TestLinkSource } from '../src/testlinkMigration/sour
  *   executions 5001-5007 (one with an unknown code, one not run, one of a case not in the plan)
  *   custom fields 7 automationStatus (list), 8 jiraKey (string, on the case node), 9 suiteOwner (on suites),
  *   10 releaseDate (date), 11 colour (radio); keywords 12 smoke, 15 regression
+ *   issue tracker 3 "Acme Jira" (MA's; its config has a password); bugs MA-77, MA-78 (5002), MA-77 (5003), "not a key!" (5004), MA-99 (5005)
  *   users 1 admin, 7 qa.engineer (tester, with an API key; leader in MA), 8 lead (leader, no email), 9 gone (inactive)
  */
 
 export const QA_KEY = '0123456789abcdef0123456789abcdef';
 export const PROJECT_KEY = 'a'.repeat(64);
 export const PLAN_KEY = 'b'.repeat(64);
+/** In the issue tracker's config, which the migration must never copy. */
+export const TRACKER_PASSWORD = 'tracker-secret-never-copied';
 
 const MINIMAL_SCHEMA = `
 CREATE TABLE node_types (id BIGINT PRIMARY KEY, description VARCHAR(100));
@@ -61,6 +64,9 @@ CREATE TABLE user_testproject_roles (user_id INT NOT NULL, testproject_id INT NO
 CREATE TABLE executions (id BIGINT PRIMARY KEY, build_id INT NOT NULL, tester_id BIGINT, execution_ts TIMESTAMP, status CHAR(1), testplan_id BIGINT NOT NULL, tcversion_id BIGINT NOT NULL,
   tcversion_number INT NOT NULL DEFAULT 1, platform_id BIGINT NOT NULL DEFAULT 0, execution_type SMALLINT NOT NULL DEFAULT 1, execution_duration NUMERIC(6,2), notes TEXT);
 CREATE TABLE execution_tcsteps (id BIGSERIAL PRIMARY KEY, execution_id INT NOT NULL, tcstep_id INT NOT NULL, notes TEXT, status CHAR(1));
+CREATE TABLE execution_bugs (execution_id BIGINT NOT NULL DEFAULT 0, bug_id VARCHAR(64) NOT NULL DEFAULT '0', tcstep_id INT NOT NULL DEFAULT 0, PRIMARY KEY (execution_id, bug_id, tcstep_id));
+CREATE TABLE issuetrackers (id BIGSERIAL PRIMARY KEY, name VARCHAR(100) NOT NULL, type INT NOT NULL DEFAULT 0, cfg TEXT);
+CREATE TABLE testproject_issuetracker (testproject_id BIGINT NOT NULL PRIMARY KEY, issuetracker_id BIGINT NOT NULL);
 INSERT INTO node_types (id, description) VALUES (1,'testproject'),(2,'testsuite'),(3,'testcase'),(4,'testcase_version'),(5,'testplan'),(9,'testcase_step');
 INSERT INTO roles (id, description) VALUES (3,'<no rights>'),(5,'guest'),(7,'tester'),(8,'admin'),(9,'leader');
 INSERT INTO rights (id, description) VALUES (1,'testplan_execute'),(4,'testplan_planning'),(6,'mgt_view_tc'),(7,'mgt_modify_tc'),(13,'mgt_users');
@@ -112,6 +118,10 @@ INSERT INTO executions (id, build_id, tester_id, execution_ts, status, testplan_
   (5006, 30, 7, '2024-06-03 10:00:00', 'n', 200, 121, 1, 1, NULL, ''),
   (5007, 30, 7, '2024-06-03 11:00:00', 'p', 200, 131, 1, 1, NULL, 'Not in the plan any more');
 INSERT INTO execution_tcsteps (execution_id, tcstep_id, notes, status) VALUES (5001, 102, 'Shown', 'p'), (5002, 102, 'Crashed', 'f');
+INSERT INTO issuetrackers (id, name, type, cfg) VALUES
+  (3, 'Acme Jira', 7, '<issuetracker><username>testlink-bot</username><password>${TRACKER_PASSWORD}</password><uribase>https://acme.atlassian.net</uribase><uriview>https://acme.atlassian.net/browse/</uriview><projectkey>MA</projectkey></issuetracker>');
+INSERT INTO testproject_issuetracker (testproject_id, issuetracker_id) VALUES (1, 3);
+INSERT INTO execution_bugs (execution_id, bug_id) VALUES (5002, 'MA-77'), (5002, 'MA-78'), (5003, 'MA-77'), (5004, 'not a key!'), (5005, 'MA-99');
 INSERT INTO custom_fields (id, name, label, type, possible_values, default_value, valid_regexp) VALUES
   (7, 'automationStatus', 'Automation Status', 6, 'N/A|To Do|In Progress|Done|No', 'N/A', ''),
   (8, 'jiraKey', 'Jira key', 0, '', '', ''),

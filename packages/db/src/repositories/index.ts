@@ -15,3 +15,4 @@ export * from './session.repository.js';
 export * from './webhook.repository.js';
 export * from './testlink_compat.repository.js';
 export * from './evidence.repository.js';
+export * from './issue_link.repository.js';

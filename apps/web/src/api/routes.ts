@@ -48,6 +48,11 @@ export const api = {
   evidence: (evidenceId: string) => `${V1}/evidence/${enc(evidenceId)}`,
   evidenceContent: (evidenceId: string, download?: boolean) => withQuery(`${V1}/evidence/${enc(evidenceId)}/content`, { download: download ? 1 : undefined }),
 
+  // Issue links (bugs in the project's tracker, on a case's execution in a run)
+  projectIssueTracker: (projectId: string) => `${V1}/projects/${enc(projectId)}/issue-tracker`,
+  runCaseIssues: (runId: string, caseId: string) => `${V1}/runs/${enc(runId)}/cases/${enc(caseId)}/issues`,
+  issueLink: (issueLinkId: string) => `${V1}/issue-links/${enc(issueLinkId)}`,
+
   // Plan membership and the Execute queue
   planCases: (planId: string, params: { test_run_id?: string } = {}) => withQuery(`${V1}/plans/${enc(planId)}/cases`, params),
   planCase: (planId: string, caseId: string, forced?: boolean) => force(`${V1}/plans/${enc(planId)}/cases/${enc(caseId)}`, forced),

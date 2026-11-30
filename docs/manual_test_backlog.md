@@ -249,6 +249,15 @@ In Admin Panel → API Tokens → New Token:
 
 **Already checked by the agent:** by tests (`sso.test.ts`, against a fake provider), and live in its own tab against the fake provider on 127.0.0.1. That covered the settings tab, Check provider, the button, a new account, My Account's note, a disallowed domain's message, the admins-only password refusal, and the roster badge. Not checked: a real provider's quirks (Entra's claims, Okta's authorization servers), which need your accounts.
 
+## Issue tracker links (2026-11-30)
+
+- [ ] **Jira Cloud:** in Admin Panel → 🐞 Issue Tracker, set your Jira site and project key. In Execute mode, fail a case, type notes, click **File a bug in Jira**: Jira's create page opens. Does it fill in the summary and description? (Jira Cloud may not; the details are on the clipboard either way, so paste them.) Then paste the new key into **Link an issue**: it shows as a chip that opens the issue. Try also with the project id and issue type id filled in.
+- [ ] **GitHub or GitLab:** set a repository you own, **File a bug**: the new-issue page opens with the title and body filled in. Link it by `#number`.
+- [ ] **Azure DevOps** (if you have one): set the project, **File a bug**: does the work item's title fill in?
+- [ ] The run summary in Reports shows the bug chips on that failure, and the case's history shows them on its result.
+
+**Already checked by the agent:** by tests (`packages/core/tests/issues.test.ts`, `apps/server/tests/issue_links.test.ts`, the TestLink migration's tests, `app.smoke.test.tsx`), and live in its own tab (see the changelog entry). Not checked: real trackers' new-issue pages, which need your accounts.
+
 ## Elliot's other tasks
 
 ### Launch (2026-11-18)

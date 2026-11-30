@@ -210,6 +210,18 @@ Results are never edited: a new result for a case becomes its latest, and the ea
 - Re-sending your own latest verdict, to add notes, is always allowed.
 - No results can be recorded in a **closed** run, in a LOCKED or ARCHIVED plan, or for a case **removed** from the plan.
 
+### Issues
+
+The **Issues** section, under Notes, links a case's result to the bugs filed for it in your tracker (Jira, GitHub, GitLab, Azure DevOps or another). Like evidence, it waits until the case has a result in the run.
+
+- **🐞 File a bug in Jira** (or GitHub, …) opens the tracker's new-issue page in a new tab, filled in with the case, its steps, the run, the verdict and your notes (even ones not saved yet), and a link back to the case in Tessick's reports. The same report is copied to the clipboard, in case the tracker's page doesn't fill it in (Jira Cloud and Azure DevOps may not): paste it into the description.
+- **Link an issue:** paste the new issue's key (`SHOP-12` for Jira, `#12` for GitHub and GitLab, `12` for Azure DevOps) or its link, and press Enter. Any http(s) link works, so a project with no tracker set can still link bugs by address.
+- Each issue shows as a 🐞 chip that opens it. **×** removes the link (the issue itself is untouched): you can remove links you made, and anyone with `EXECUTE_OVERWRITE` can remove any.
+- **Linked before** lists the bugs linked to the case in its other runs; **+ Link here too** links one to this run as well.
+- Bugs can still be linked after the run closes.
+
+The project's tracker is set by an administrator (Admin Panel → **Issue Tracker**). Linked issues also show in the Reports run summary's failures and in each case's history.
+
 ### Evidence
 
 Evidence is the files that show what happened: screenshots, videos, logs and Playwright traces. It belongs to a case's result in a run, so **record the result first**; until then the Evidence section says so.
@@ -239,7 +251,7 @@ Click **Reports** in the header. The reports cover the project, plan and run cho
 | Report | What it shows |
 | :--- | :--- |
 | **Overview** | Every active plan's latest run compared with the one before it, case counts (drafts awaiting approval, cases never executed), the drafts waiting longest, and testing activity per day (by CI or by people). Click a plan to open its run. |
-| **Run** | The selected run: pass rate, how many cases were executed, failures with their errors and notes, and what changed since another run (new failures, fixed, still failing, not run this time). **Compare to** chooses the other run. **Copy as Markdown** copies a summary for a pull request, chat or ticket. |
+| **Run** | The selected run: pass rate, how many cases were executed, failures with their errors, notes and linked bugs, and what changed since another run (new failures, fixed, still failing, not run this time). **Compare to** chooses the other run. **Copy as Markdown** copies a summary for a pull request, chat or ticket. |
 | **Trends & Breakdown** | The plan across its last 5 to 50 runs (results and pass rate per run), and a breakdown of the cases by suite, priority, execution type, status, tester or a custom field. |
 | **Test Health** | Over the plan's recent runs: flaky cases (passing and failing by turns), cases always failing, the slowest, those getting slower, and stale ones (not run for a number of days). |
 | **Scheduled Emails** | Report emails sent daily or weekly (below). |
@@ -357,6 +369,16 @@ The token is shown once, when it's made: copy it then. A token stops working if 
 - **Send test** sends a ping. **Deliveries** lists the last 30 days of them, with each answer, and **Send again** resends one.
 
 Failed deliveries are retried for about 11 hours. A webhook whose deliveries have all failed for 3 days is paused, and the audit log says why; click its switch to send again. The webhook's signing secret can be replaced with **Replace secret**.
+
+### Issue tracker
+
+**🐞 Issue Tracker** (people who can set up projects: `PROJECT_CREATE`) names the tracker a project's bugs are filed in. Choose the project and the tracker:
+- **Jira:** the site's address (`https://acme.atlassian.net`), and optionally the project key (so `12` means `SHOP-12`). The project id and issue type id (both numbers, from Jira's settings) let File a bug fill in Jira's create page; Jira Data Center honours them, Jira Cloud may not.
+- **GitHub Issues** or **GitLab Issues:** the repository's or project's address.
+- **Azure DevOps:** the project's address (`https://dev.azure.com/acme/Shop`) and the work item type (Bug).
+- **Another tracker:** its issue address with `{id}` where the id goes, and optionally its new-issue address with `{title}` and `{body}`.
+
+The preview shows how a key becomes a link, and **Try the new-issue page** opens it. Tessick keeps no tracker passwords or tokens and never calls the tracker. **Remove** takes the tracker away (with a warning first); issues already linked keep their links. Changes are recorded in the audit log.
 
 ### Email
 

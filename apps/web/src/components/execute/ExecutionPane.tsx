@@ -4,7 +4,9 @@ import { OVERWRITE_DENIED_MESSAGE, REMOVED_CASE_MESSAGE } from "../../app/messag
 import type { Execution } from "../../hooks/useExecution";
 import type { ExecutionWorkspace } from "../../hooks/useExecutionWorkspace";
 import type { Evidence } from "../../hooks/useEvidence";
+import type { IssueLinks } from "../../hooks/useIssueLinks";
 import { EvidencePanel } from "./EvidencePanel";
+import { IssuesPanel } from "./IssuesPanel";
 import { CustomFieldEditor } from "../CustomFieldEditor";
 import { FocusIndicatorBadge } from "../FocusIndicatorBadge";
 
@@ -12,10 +14,11 @@ interface ExecutionPaneProps {
   execution: Execution;
   executionWorkspace: ExecutionWorkspace;
   evidence: Evidence;
+  issues: IssueLinks;
 }
 
-/** Pane 3 in Execute mode: the active case, its steps, notes and evidence, and the verdict buttons. */
-export function ExecutionPane({ execution, executionWorkspace, evidence }: ExecutionPaneProps) {
+/** Pane 3 in Execute mode: the active case, its steps, notes, issues and evidence, and the verdict buttons. */
+export function ExecutionPane({ execution, executionWorkspace, evidence, issues }: ExecutionPaneProps) {
   // Files dragged over the pane: dropping them adds them as evidence.
   const [dragging, setDragging] = useState(false);
   const { showToast, can, scope } = useApp();
@@ -257,6 +260,15 @@ export function ExecutionPane({ execution, executionWorkspace, evidence }: Execu
               }}
             />
           </div>
+
+          <IssuesPanel
+            issues={issues}
+            activeCase={activeCase}
+            workspace={workspace}
+            notes={failureNotes}
+            onInputFocus={() => fsm.setZone("TEXT_INPUT")}
+            onInputBlur={() => fsm.setZone("EXECUTION_CONTAINER")}
+          />
 
           <EvidencePanel evidence={evidence} />
         </div>
