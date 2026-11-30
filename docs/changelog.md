@@ -4748,3 +4748,11 @@ The dev server was then restarted and Storefront reloaded, so the clips start cl
 
 **Verified live** (the agent's tab at `127.0.0.1:3000`, the dev server in public demo mode): the sign-in note with the filled-in account, signing in to the Report Demo project, the Admin Panel showing only API Tokens, and the log block.
 
+## The public demo's server: SSH by key only (2026-11-30)
+
+**What changed:** on the demo server, `/etc/ssh/sshd_config.d/00-keys-only.conf` turns off SSH password and keyboard-interactive sign-ins; `deploy/public-demo/README.md` says so.
+
+**Why:** the first check after the nightly resets found over 10,000 password attempts in a day and a half. None could succeed (root signs in by key only and has no password), but refusing passwords outright stops the checks and covers any account added later. Elliot agreed.
+
+**Verified:** `sshd -t` passed before the reload; afterwards a key sign-in worked, and a password-only attempt got `Permission denied (publickey)`. The same check found both nightly resets ran cleanly, and an unexplained stop at 06:38 UTC on 2026-11-30 (no OOM, kernel error or shutdown in the log; likely on Hetzner's side), after which the demo came back by itself.
+

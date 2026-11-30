@@ -21,6 +21,7 @@ It's for trying Tessick only. Everything in it is public, so it never holds real
 - **Machine:** a Hetzner Cloud CPX02 (1 vCPU, 1 GB memory, 20 GB disk) in Helsinki, running Ubuntu 26.04, with a 2 GB swap file.
 - **Software:** Docker and Caddy, each from its own official package repository.
 - **Firewall:** Hetzner's firewall lets in only SSH (22), HTTP (80), HTTPS (443) and ping.
+- **SSH:** keys only. `/etc/ssh/sshd_config.d/00-keys-only.conf` turns off password and keyboard-interactive sign-ins (bots try thousands of passwords a day). If the key is lost, use the console in Hetzner's web console (Rescue → Reset root password first).
 - **Updates:** unattended-upgrades installs security updates and restarts the server at 04:30 UTC when one needs it.
 - **Size:** if the demo runs short of memory (`free -h`, `docker stats`), resize it to a CPX12 (2 GB) in Hetzner's console; choose "CPU and RAM only" to keep the option of scaling back down.
 
