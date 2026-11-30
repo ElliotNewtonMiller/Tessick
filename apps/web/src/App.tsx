@@ -27,6 +27,7 @@ import { useScope } from "./hooks/useScope";
 import { AppProvider, type AppContextValue } from "./app/AppContext";
 import { AppHeader } from "./components/layout/AppHeader";
 import { StatusBanners } from "./components/layout/StatusBanners";
+import { PublicDemoBanner } from "./components/layout/PublicDemoBanner";
 import { ExecutionPane } from "./components/execute/ExecutionPane";
 import { EvidenceViewer } from "./components/execute/EvidenceViewer";
 import { useEvidence } from "./hooks/useEvidence";
@@ -617,6 +618,8 @@ export default function App() {
           setAdminPanelOpen={setAdminPanelOpen}
           setAuthModalOpen={setAuthModalOpen}
         />
+
+        <PublicDemoBanner />
 
         <StatusBanners
           removeFromPlanPrompt={removeFromPlanPrompt}

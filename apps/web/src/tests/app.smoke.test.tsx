@@ -84,7 +84,7 @@ function installApi(opts: {
   completesRun?: boolean;
   notesStatus?: number;
   /** Demo mode's sign-in, as GET /instance answers it. */
-  demo?: { username: string; password: string | null } | null;
+  demo?: { username: string; password: string | null; public?: boolean } | null;
 }) {
   calls = [];
   laterRuns = [];
@@ -159,7 +159,7 @@ async function renderSignedIn(
   signedIn = ADMIN,
   executionStatus?: number,
   projectPermissions?: string[],
-  more: { completesRun?: boolean; notesStatus?: number } = {},
+  more: { completesRun?: boolean; notesStatus?: number; demo?: { username: string; password: string | null; public?: boolean } } = {},
 ) {
   installApi({ signedIn, executionStatus, projectPermissions, ...more });
   render(<App />);
@@ -185,6 +185,23 @@ describe('App smoke tests', () => {
     expect(note.textContent).toContain('Demo instance. Sign in as admin with the password tessick-demo-admin');
     await waitFor(() => expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('tessick-demo-admin'));
     expect((screen.getByLabelText(/Username or Email/) as HTMLInputElement).value).toBe('admin');
+  });
+
+  it("a public demo says so on its sign-in page and under the header once signed in; other servers don't", async () => {
+    const demo = { username: 'demo', password: 'tessick-public-demo', public: true };
+    installApi({ signedIn: null, demo });
+    const { unmount } = render(<App />);
+    expect((await screen.findByRole('note')).textContent).toContain('Public demo. Sign in as demo');
+    unmount();
+
+    await renderSignedIn(ADMIN, undefined, undefined, { demo });
+    await waitFor(() => expect(screen.getByRole('note').textContent).toContain('Everyone signed in shares it'));
+  });
+
+  it('shows no public demo banner on an ordinary server, or a local demo', async () => {
+    await renderSignedIn(ADMIN, undefined, undefined, { demo: { username: 'admin', password: 'tessick-demo-admin', public: false } });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText(/Everyone signed in shares it/)).toBeNull();
   });
 
   it('shows the selected project, plan and run in the header', async () => {

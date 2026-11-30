@@ -231,6 +231,7 @@ In Admin Panel → API Tokens → New Token:
 ## The public demo mode (2026-11-28)
 
 - [ ] Once demo.tessick.com is up: open it in a private window. The sign-in page says it's a public demo, shared and started over nightly, with `demo` / `tessick-public-demo` filled in. Sign in: the Report Demo project is there, and the Admin Panel has only API Tokens.
+- [ ] Once signed in, an amber note under the header says it's a shared public demo that starts over every night.
 - [ ] In My Account, try changing the password: it's refused, saying it's the demo's shared account.
 - [ ] Add a screenshot as evidence on a case in the open run, then try one over 2 MB: the second is refused with the size limit.
 - [ ] The next morning (after 04:00 UTC): your changes are gone and the project is back as it started.

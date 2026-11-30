@@ -4756,3 +4756,13 @@ The dev server was then restarted and Storefront reloaded, so the clips start cl
 
 **Verified:** `sshd -t` passed before the reload; afterwards a key sign-in worked, and a password-only attempt got `Permission denied (publickey)`. The same check found both nightly resets ran cleanly, and an unexplained stop at 06:38 UTC on 2026-11-30 (no OOM, kernel error or shutdown in the log; likely on Hetzner's side), after which the demo came back by itself.
 
+## The public demo says so inside the app too (2026-11-30)
+
+**What changed:** in a public demo (`TESSICK_DEMO=public`), a slim amber note under the header says it's a public demo, shared by everyone signed in and started over every night, and not to enter anything private (`components/layout/PublicDemoBanner.tsx`, reading `public` from `GET /instance` as the sign-in page does). Nothing shows on any other server, including a local demo.
+
+**Why:** only the sign-in page said so, and the launch plan (LAUNCH-1) asked for a banner. Elliot agreed.
+
+**Tests:** `app.smoke.test.tsx`: a public demo's note on the sign-in page and its banner once signed in; no banner for a local demo.
+
+**Verified live** (the agent's tab at `127.0.0.1:3000`, the dev server in public demo mode): signed in as `demo`, the banner shows under the header.
+
