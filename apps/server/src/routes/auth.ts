@@ -16,6 +16,7 @@ import {
 import { requestOrigin, type RequestOrigin } from '../audit.js';
 
 import { sendError } from '../errors.js';
+import { loadSsoSettings, ssoReady } from '../services/sso.js';
 import { loginSchema, logoutSchema, getMeSchema, patchMeSchema, getTestLinkKeySchema, createTestLinkKeySchema, deleteTestLinkKeySchema } from '../openapi/areas/auth.js';
 /** How long a sign-in lasts (the login token and its session expire together). */
 
@@ -109,6 +110,16 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Kysely<Databa
     const globalRole = await roleRepo.getUserGlobalRole(user.id);
     const permissions = await roleRepo.evaluatePermissions(user.id);
 
+    // With single sign-on set to admins only (services/sso.ts), everyone else signs in through
+    // the provider. Checked after the password, so the answer says nothing about accounts.
+    const sso = await loadSsoSettings(db);
+    if (ssoReady(sso) && sso.password_sign_in === 'admins' && !permissions.includes('SYSTEM_ADMIN')) {
+      return sendError(reply, 403, `Sign in with ${sso.label} instead: password sign-in is only for admins here.`, {
+        code: 'PASSWORD_SIGN_IN_OFF',
+        sso_label: sso.label,
+      });
+    }
+
     // Each sign-in gets a server-side session the token names (`sid`), so it can be ended
     // before the token expires -- see SessionRepository and authenticateRequest.
     // The token and cookie last the maximum; the session ends sooner if it goes unused for
@@ -151,8 +162,12 @@ export async function registerAuthRoutes(app: FastifyInstance, db: Kysely<Databa
   app.get('/api/v1/auth/me', { schema: getMeSchema }, async (request, reply) => {
     const user = await authenticateRequest(request, reply, db, jwtSecret);
     if (!user) return;
+    if ((user as any).api_token) return reply.status(200).send({ user });
 
-    return reply.status(200).send({ user });
+    // False for an account with no password: one made by single sign-on (`!sso`), or migrated
+    // from TestLink before an admin set one (`!testlink-migrated`).
+    const hash = (await userRepo.findById(user.id))?.password_hash ?? '';
+    return reply.status(200).send({ user: { ...user, has_password: hash !== '' && !hash.startsWith('!') } });
   });
 
   // Your TestLink API key: what Dave's TestLink REST API clients send as APIKEY to Tessick's

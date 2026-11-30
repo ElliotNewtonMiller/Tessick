@@ -12,6 +12,25 @@ interface LoginPageProps {
   notice?: string | null;
 }
 
+/** What each `?sso_error=` from the server's single sign-on redirect means, for the person signing in. */
+export const SSO_ERRORS: Record<string, string> = {
+  NOT_CONFIGURED: "Single sign-on isn't set up on this server.",
+  PROVIDER_UNREACHABLE: "The sign-in provider couldn't be reached. Try again in a minute, or ask your administrator.",
+  FLOW_EXPIRED: 'That sign-in took too long or was started in another browser. Please try again.',
+  PROVIDER_REFUSED: "The sign-in provider didn't let you in: you may have cancelled, or not have access to Tessick there.",
+  CHECK_FAILED: "The sign-in couldn't be verified. Please try again; if it keeps happening, ask your administrator.",
+  NO_EMAIL: "The sign-in provider didn't share your email address, which Tessick needs.",
+  DOMAIN_NOT_ALLOWED: "Your email address isn't one this server lets sign in. Ask your administrator.",
+  EMAIL_NOT_VERIFIED: 'A Tessick account already uses your email, but the provider doesn\'t confirm the address is yours. Ask your administrator.',
+  NO_ACCOUNT: "You don't have a Tessick account yet. Ask your administrator to make one.",
+  ACCOUNT_DISABLED: 'Your Tessick account is disabled. Ask your administrator.',
+};
+
+/** The `?sso_error=` the server's single sign-on redirect added, if any. */
+function readSsoError(): string | null {
+  return typeof window === 'undefined' ? null : new URL(window.location.href).searchParams.get('sso_error');
+}
+
 export function LoginPage({ onLoginSuccess, notice }: LoginPageProps) {
   // Pre-filled only in the Vite dev build, for the throwaway in-memory dev database's admin.
   // A production build starts empty: a real database has no well-known admin password.
@@ -24,12 +43,25 @@ export function LoginPage({ onLoginSuccess, notice }: LoginPageProps) {
   // Demo mode (TESSICK_DEMO on the server): who to sign in as, shown and filled in. `public`: a
   // demo on the internet, shared by everyone and started over every night.
   const [demo, setDemo] = useState<{ username: string; password: string | null; public?: boolean } | null>(null);
+  // Single sign-on, when an admin has set it up: the label for its button.
+  const [sso, setSso] = useState<{ label: string } | null>(null);
+  // Why an SSO sign-in came back refused (the server's redirect adds ?sso_error=CODE).
+  const [ssoError] = useState<string | null>(readSsoError);
+  // Then off the address, so a reload doesn't show it again. (In an effect: React may run a state
+  // initializer twice, and the second run would find it gone.)
+  useEffect(() => {
+    if (!ssoError) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('sso_error');
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  }, [ssoError]);
 
   useEffect(() => {
     let cancelled = false;
     fetch(api.instance)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
+        if (!cancelled && data?.sso) setSso(data.sso);
         if (cancelled || !data?.demo) return;
         setDemo(data.demo);
         // Only fields nobody has typed in yet.
@@ -64,6 +96,11 @@ export function LoginPage({ onLoginSuccess, notice }: LoginPageProps) {
         if (res.status === 429) {
           // Locked account or too many attempts: say so and when to retry.
           setErrorMessage(apiErrorMessage(data) || 'Too many failed sign-in attempts. Please wait and try again.');
+          return;
+        }
+        if (data?.code === 'PASSWORD_SIGN_IN_OFF') {
+          // The password was right, but this server wants single sign-on for everyone but admins.
+          setErrorMessage(apiErrorMessage(data));
           return;
         }
         throw new Error(apiErrorMessage(data) || 'The email and/or password are not correct.');
@@ -172,6 +209,51 @@ export function LoginPage({ onLoginSuccess, notice }: LoginPageProps) {
             {demo.public
               ? ". Everyone who signs in shares this demo, so others see what you change, and it starts over every night. Don't enter anything private."
               : ". It's for trying Tessick: don't keep real data here."}
+          </div>
+        )}
+
+        {/* SINGLE SIGN-ON: a plain link, so the browser goes to the provider and back */}
+        {sso && (
+          <>
+            <a
+              href={api.oidcStart}
+              style={{
+                display: 'block',
+                textAlign: 'center',
+                padding: '12px',
+                borderRadius: '6px',
+                border: '1px solid #475569',
+                backgroundColor: '#1e293b',
+                color: '#f8fafc',
+                fontWeight: 700,
+                fontSize: '14px',
+                textDecoration: 'none',
+                marginBottom: '16px',
+              }}
+            >
+              Sign in with {sso.label}
+            </a>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', color: '#64748b', fontSize: '12px', marginBottom: '16px' }}>
+              <span style={{ flex: 1, height: '1px', backgroundColor: '#334155' }} />
+              or with a password
+              <span style={{ flex: 1, height: '1px', backgroundColor: '#334155' }} />
+            </div>
+          </>
+        )}
+        {ssoError && !errorMessage && (
+          <div
+            role="alert"
+            style={{
+              backgroundColor: 'rgba(239, 68, 68, 0.12)',
+              border: '1px solid rgba(239, 68, 68, 0.4)',
+              color: '#fca5a5',
+              padding: '10px 12px',
+              borderRadius: '6px',
+              fontSize: '13px',
+              marginBottom: '16px',
+            }}
+          >
+            ⚠️ {SSO_ERRORS[ssoError] ?? 'Single sign-on didn\'t work. Try again, or ask your administrator.'}
           </div>
         )}
 

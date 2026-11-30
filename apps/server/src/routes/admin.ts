@@ -42,6 +42,7 @@ export async function registerAdminRoutes(app: FastifyInstance, db: Kysely<Datab
   app.get('/api/v1/admin/users', { schema: A.listUsersSchema, preHandler: requirePermission('USER_MANAGE', db, jwtSecret) }, async () => {
     const rawUsers = await userRepo.findAll();
     const testLinkKeys = await new UserApiKeyRepository(db).listAll();
+    const ssoLinked = new Set((await db.selectFrom('user_identities').select('user_id').execute()).map((r) => r.user_id));
 
     const users = await Promise.all(
       rawUsers.map(async (u) => {
@@ -63,6 +64,8 @@ export async function registerAdminRoutes(app: FastifyInstance, db: Kysely<Datab
           overrides,
           // Their TestLink API key for the TestLink-compatible API, if they have one (never the key itself).
           testlink_key: testLinkKeys.get(u.id) ?? null,
+          // They have signed in with single sign-on (services/sso.ts).
+          sso_linked: ssoLinked.has(u.id),
           created_at: u.created_at,
         };
       })
@@ -405,6 +408,8 @@ export async function registerAdminRoutes(app: FastifyInstance, db: Kysely<Datab
       // Evidence additions show too, grouped by uploader, run and hour (groupedEvidenceAdditions below).
       'EVIDENCE_DELETED',
       'USER_CREATED',
+      'SSO_ACCOUNT_LINKED',
+      'SSO_SETTINGS_CHANGED',
       'USER_DISABLED',
       'USER_ACTIVATED',
       'ROLE_ASSIGNED',

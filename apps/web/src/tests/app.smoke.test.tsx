@@ -85,6 +85,8 @@ function installApi(opts: {
   notesStatus?: number;
   /** Demo mode's sign-in, as GET /instance answers it. */
   demo?: { username: string; password: string | null; public?: boolean } | null;
+  /** Single sign-on, as GET /instance answers it. */
+  sso?: { label: string } | null;
 }) {
   calls = [];
   laterRuns = [];
@@ -100,7 +102,7 @@ function installApi(opts: {
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
     calls.push({ method, path: url.pathname, body });
     const p = url.pathname;
-    if (p === '/api/v1/instance') return json({ demo: opts.demo ?? null });
+    if (p === '/api/v1/instance') return json({ demo: opts.demo ?? null, sso: opts.sso ?? null });
     if (p === '/api/v1/auth/me') return opts.signedIn ? json({ user: opts.signedIn }) : json({ status: 401, code: 'UNAUTHORIZED', detail: 'Unauthorized' }, 401);
     if (p === '/api/v1/projects' && method === 'GET')
       return json({ projects: [{ ...project, permissions: opts.projectPermissions ?? opts.signedIn?.permissions ?? [] }] });
@@ -196,6 +198,21 @@ describe('App smoke tests', () => {
 
     await renderSignedIn(ADMIN, undefined, undefined, { demo });
     await waitFor(() => expect(screen.getByRole('note').textContent).toContain('Everyone signed in shares it'));
+  });
+
+  it('offers single sign-on on the sign-in page when it is set up, as a link to start it', async () => {
+    installApi({ signedIn: null, sso: { label: 'Acme SSO' } });
+    render(<App />);
+    const link = await screen.findByRole('link', { name: 'Sign in with Acme SSO' });
+    expect(link.getAttribute('href')).toBe('/api/v1/auth/oidc/start');
+  });
+
+  it("explains a refused single sign-on, and takes the code off the address", async () => {
+    window.history.replaceState(null, '', '/?sso_error=DOMAIN_NOT_ALLOWED');
+    installApi({ signedIn: null, sso: { label: 'Acme SSO' } });
+    render(<App />);
+    expect((await screen.findByRole('alert')).textContent).toContain("Your email address isn't one this server lets sign in");
+    expect(window.location.search).toBe('');
   });
 
   it('shows no public demo banner on an ordinary server, or a local demo', async () => {

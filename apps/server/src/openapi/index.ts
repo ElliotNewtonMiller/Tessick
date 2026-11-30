@@ -44,6 +44,7 @@ export const OPENAPI_TAGS = [
   { name: 'Admin: users and roles', description: 'Users, roles, project roles and permission overrides. Not available to API tokens.' },
   { name: 'Admin: custom fields', description: 'Defining custom fields for cases and suites. Not available to API tokens.' },
   { name: 'Admin: email', description: 'The mail server for report emails. Not available to API tokens.' },
+  { name: 'Admin: single sign-on', description: 'Signing in through an OpenID Connect provider (Entra ID, Okta, Google, Keycloak, ...). Not available to API tokens.' },
   { name: 'Admin: audit log', description: 'The security audit log. Not available to API tokens.' },
   { name: 'Operations', description: 'Health check and the MCP endpoint for AI agents.' },
 ];

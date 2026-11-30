@@ -673,8 +673,14 @@ export const instanceSchema = {
     200: {
       description: 'The instance',
       type: 'object',
-      required: ['demo'],
+      required: ['demo', 'sso'],
       properties: {
+        sso: {
+          type: ['object', 'null'],
+          description: 'Single sign-on, when an admin has set it up: the sign-in page shows "Sign in with {label}", a link to GET /api/v1/auth/oidc/start',
+          required: ['label'],
+          properties: { label: { type: 'string' } },
+        },
         demo: {
           type: ['object', 'null'],
           required: ['username', 'password', 'public'],

@@ -25,6 +25,8 @@ export const api = {
   // Sign-in
   /** Before sign-in: the demo admin's sign-in when the server runs in demo mode. */
   instance: `${V1}/instance`,
+  /** Single sign-on: a link to this (not a fetch) sends the browser to the identity provider. */
+  oidcStart: `${V1}/auth/oidc/start`,
   login: `${V1}/auth/login`,
   logout: `${V1}/auth/logout`,
   me: `${V1}/auth/me`,
@@ -128,5 +130,7 @@ export const api = {
     emailSettings: `${V1}/admin/email-settings`,
     emailSettingsTest: `${V1}/admin/email-settings/test`,
     lastEmail: `${V1}/admin/last-email`,
+    ssoSettings: `${V1}/admin/sso-settings`,
+    ssoSettingsTest: `${V1}/admin/sso-settings/test`,
   },
 };

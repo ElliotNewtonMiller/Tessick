@@ -62,7 +62,8 @@ describe('OpenAPI spec and docs page', () => {
         operations.push(`${method.toUpperCase()} ${path}`);
         expect(op.summary, `${method} ${path}`).toEqual(expect.any(String));
         expect(op.tags?.length, `${method} ${path}`).toBeGreaterThan(0);
-        expect(Object.keys(op.responses).some((s) => /^2/.test(s)), `${method} ${path}`).toBe(true);
+        // A success answer: 2xx, or for the browser-only redirects of single sign-on, a 302.
+        expect(Object.keys(op.responses).some((s) => /^2/.test(s) || (path.startsWith('/api/v1/auth/oidc/') && s === '302')), `${method} ${path}`).toBe(true);
         // What client generators and Postman name methods by, and the 400 any field can cause.
         expect(op.operationId, `${method} ${path}`).toMatch(/^[a-z][A-Za-z0-9]+$/);
         if (op.requestBody || (op.parameters ?? []).some((p: any) => p.in === 'query')) {
@@ -158,7 +159,7 @@ describe('OpenAPI spec and docs page', () => {
     expect(missing.map((r) => `${r.method} ${r.url}`)).toEqual([]);
     expect(apiRoutes.filter((r) => r.hidden).map((r) => `${r.method} ${r.url}`).sort()).toEqual(['DELETE /mcp', 'GET /mcp']);
     expect(inSpec.size).toBe(apiRoutes.length - 2);
-    expect(inSpec.size).toBe(133);
+    expect(inSpec.size).toBe(138);
     // Sign-in, and what the sign-in page reads first, need no credential; everything else does.
     expect(spec.paths['/api/v1/auth/login'].post.security).toEqual([]);
     expect(spec.paths['/api/v1/instance'].get).toMatchObject({ security: [], operationId: 'getInstance' });

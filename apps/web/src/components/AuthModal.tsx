@@ -13,6 +13,8 @@ export interface UserProfile {
   permissions: string[];
   /** Must choose a new password before using the app (e.g. the first admin's generated one). */
   must_change_password?: boolean;
+  /** False for an account that signs in only with single sign-on (from GET /auth/me). */
+  has_password?: boolean;
 }
 
 interface AuthModalProps {
@@ -365,6 +367,11 @@ export function AuthModal({
               />
             </div>
 
+            {currentUser?.has_password === false ? (
+              <div style={{ marginBottom: "20px", fontSize: "12px", color: "#cbd5e1", backgroundColor: "#1e293b", padding: "10px", borderRadius: "4px", lineHeight: 1.5 }}>
+                🔐 You sign in with single sign-on, so this account has no Tessick password. An administrator can set one in the User Roster if you need it.
+              </div>
+            ) : (
             <div style={{ marginBottom: "20px" }}>
               <label
                 style={{
@@ -433,6 +440,7 @@ export function AuthModal({
                 </ul>
               </div>
             </div>
+            )}
 
             <button
               type="submit"

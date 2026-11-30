@@ -238,6 +238,17 @@ In Admin Panel → API Tokens → New Token:
 
 **Already checked by the agent:** by tests (`demo_mode.test.ts`): the sign-in information, the admin password not being the well-known one, the account making plans and projects but refused webhooks, the Admin Panel's users and deleting projects, its details unchangeable, 25 wrong passwords not locking it, and a restart putting a hand-changed account right. Live, in its own tab on a dev server in public demo mode (`api-server-public-demo`): the sign-in note and filled-in fields, signing in, the project, the Admin Panel showing only API Tokens, and the log block.
 
+## Single sign-on (2026-11-30)
+
+- [ ] **With a real provider:** a free Okta or Auth0 developer account, Microsoft Entra ID, or Google.
+  - Register Tessick as a web app with the redirect URI from Admin Panel → 🔐 SSO; fill in the issuer, client ID and secret; **Check provider**; Save.
+  - In a private window, **Sign in with …**: you come back signed in with a new account in the role you chose, and the roster shows 🔐 SSO.
+- [ ] Sign in with SSO as someone whose email already has a Tessick account: they're linked (Entra ID needs **Trust this provider's email addresses**).
+- [ ] Set **Password sign-in** to admins only: a non-admin's password is refused with "Sign in with … instead", and yours still works.
+- [ ] Add an allowed domain, then sign in with an account outside it: the sign-in page explains why not.
+
+**Already checked by the agent:** by tests (`sso.test.ts`, against a fake provider), and live in its own tab against the fake provider on 127.0.0.1. That covered the settings tab, Check provider, the button, a new account, My Account's note, a disallowed domain's message, the admins-only password refusal, and the roster badge. Not checked: a real provider's quirks (Entra's claims, Okta's authorization servers), which need your accounts.
+
 ## Elliot's other tasks
 
 ### Launch (2026-11-18)

@@ -26,6 +26,8 @@ To follow along with data, start the demo (see [Try it in a minute](../README.md
 
 Sign in with your username (or email) and password. Your administrator gives you these: there's no self-registration, and **Forgot password?** only tells you to ask them.
 
+If your organization has set up single sign-on, the page also has **Sign in with …** (your company's sign-in, e.g. Okta or Microsoft). It takes you to that sign-in and back. The first time, Tessick may make your account for you; if it can't, the page says why. Your administrator may have turned off password sign-in for everyone but admins.
+
 - **The first sign-in on a new server** is `admin`. Its password is the one set in `ADMIN_PASSWORD`, or a random one printed once in the server's log, which Tessick makes you change straight away.
 - **A password an admin has reset** is temporary: Tessick asks you to choose a new one (**Choose a new password**) before anything else.
 - **Passwords** are 8 to 100 characters. Under 16 characters, they need a digit, an uppercase letter and a symbol; from 16 characters, anything goes.
@@ -360,6 +362,10 @@ Failed deliveries are retried for about 11 hours. A webhook whose deliveries hav
 
 **✉ Email** (system admins) sets up the outgoing mail server (SMTP) used for report emails. **Send test email** checks it, and **Last email** shows what was sent last, with a preview. Until a mail server is set, emails are only captured there, not sent.
 
+### Single sign-on
+
+**🔐 SSO** (system admins) lets people sign in through your identity provider (Entra ID, Okta, Google, Keycloak…). Register Tessick there with the redirect URI the tab shows, then enter the issuer URL, client ID and secret. **Check provider** tests the issuer. Choose whether first-time sign-ins get an account and with which role, which email domains may sign in, and whether passwords still work for everyone or only admins. Users who have signed in this way show **🔐 SSO** in the roster. The [deployment guide](deployment.md#single-sign-on) has notes per provider.
+
 ### Security audit log
 
 **📋 Security Audit Log** lists security-relevant changes: sign-ins and lockouts, users and roles, permissions, tokens, webhooks, evidence, deletions and more, with who did it, from where, and what changed. Evidence added by one person to one run in the same hour shows as one line; click it to list each file.
@@ -368,7 +374,7 @@ Failed deliveries are retried for about 11 hours. A webhook whose deliveries hav
 
 Click your name in the header.
 
-- **New Password:** enter your current password with it. Changing it signs you out everywhere else.
+- **New Password:** enter your current password with it. Changing it signs you out everywhere else. An account made by single sign-on has no password; My Account says so, and an admin can set one in the roster if you need it.
 - **Update Email**, and **Update Username** for admins.
 - **TestLink API key:** for scripts and tools written for TestLink's REST API, which keep working against Tessick with only the address changed. **Make a key** shows it once: copy it then. Scripts send it as the `APIKEY` header to `/lib/api/rest/…` on your Tessick server, and it acts as you, with your permissions. You have one key at a time; a new one replaces the old. [testlink_compat_api.md](testlink_compat_api.md) has the details.
 

@@ -156,6 +156,14 @@ Tessick has two kinds of credentials: **sign-ins** for people, and **machine API
 
   There are no separate refresh tokens; the session itself is what's renewed (`apps/server/src/sessionLifetime.ts`).
 - **First admin:** on a real database, the first admin's password comes from `ADMIN_PASSWORD`, or is generated, printed once, and must be changed at first sign-in. Until a flagged user changes their password, every route except `/auth/me` and `/auth/credentials` answers `403 PASSWORD_CHANGE_REQUIRED`.
+- **Single sign-on** (OpenID Connect, `services/sso.ts`, set up in the Admin Panel by a system admin; decided with Elliot 2026-11-30):
+  - **The flow:** the authorization code flow with PKCE (S256), `state` and `nonce`, through `openid-client`. They travel between start and callback in a 10-minute `tessick_oidc` cookie, signed with `JWT_SECRET`, `HttpOnly`, `SameSite=Lax` (it has to come back with the provider's redirect) and limited to `/api/v1/auth/oidc`.
+  - **The ID token** is checked for signature, issuer, audience, nonce and expiry. The issuer must be https; plain http is allowed only for loopback addresses (local development and tests).
+  - **Who it is:** found by `(issuer, sub)` in `user_identities`. Else linked to the account with the same email, only when the provider says `email_verified` or the admin chose to trust its addresses, so someone who can set any email at the provider can't take over an account. Else a new account, if allowed, with the admin's default role, which can't hold `SYSTEM_ADMIN`.
+  - **Refusals:** allowed email domains apply on every sign-in, and a disabled user is refused.
+  - **The result** is the same server-side session as a password sign-in. An account made by SSO has no usable password (`!sso`).
+  - **Passwords:** an admin can keep password sign-in for `SYSTEM_ADMIN` holders only (`403 PASSWORD_SIGN_IN_OFF`, answered only after a correct password, so it reveals nothing).
+  - **The client secret** is encrypted with `SECRETS_KEY`, as the SMTP password is.
 - **Password changes** need the current password. An admin with `USER_MANAGE` can reset another user's password to a temporary one that must be changed at next sign-in.
 
 ---
@@ -288,7 +296,7 @@ Actions written today, by area. The Admin Panel's Security Audit Log shows those
 
 | Area | Actions |
 | :--- | :--- |
-| Users and access | `USER_CREATED`, `USER_DISABLED`, `USER_ACTIVATED`, `ROLE_ASSIGNED`, `PROJECT_ACCESS_GRANTED`, `PERMISSION_OVERRIDES_UPDATED`, `ROLE_CREATED`, `ROLE_UPDATED`, `ROLE_DELETED` |
+| Users and access | `USER_CREATED` (`via: "sso"` when single sign-on made the account), `SSO_ACCOUNT_LINKED`, `SSO_SETTINGS_CHANGED`, `USER_DISABLED`, `USER_ACTIVATED`, `ROLE_ASSIGNED`, `PROJECT_ACCESS_GRANTED`, `PERMISSION_OVERRIDES_UPDATED`, `ROLE_CREATED`, `ROLE_UPDATED`, `ROLE_DELETED` |
 | Sign-in security | `CREDENTIALS_CHANGED`, `PASSWORD_RESET`, `ACCOUNT_LOCKED`, `ACCOUNT_UNLOCKED` |
 | API tokens | `API_TOKEN_GENERATED`, `API_TOKEN_REVOKED` |
 | TestLink API keys | `TESTLINK_KEY_CREATED`, `TESTLINK_KEY_REVOKED`; `TESTLINK_SWAG_SAVED` (the SWAG file replaced); `TESTLINK_MIGRATED` (a project moved from TestLink's database) |

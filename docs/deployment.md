@@ -97,6 +97,32 @@ Put Tessick behind a reverse proxy (nginx, Caddy, Traefik, a cloud load balancer
 
 The session cookie is `SameSite=Strict`, so serve the web app and the API from the same site. The built-in serving of the web app does that.
 
+## Single sign-on
+
+Tessick can sign people in through an OpenID Connect identity provider: Microsoft Entra ID, Okta, Google Workspace, Keycloak, Authentik, Auth0 and others. A system admin sets it up in **Admin Panel → SSO**, with no restart.
+
+**At the provider,** register Tessick as a web application (a confidential client using the authorization code flow):
+- **Redirect URI:** `https://<tessick's address>/api/v1/auth/oidc/callback`. The SSO tab shows it, ready to copy.
+- **Scopes:** `openid email profile`. Tessick needs the email address.
+- **Client authentication:** a client secret. Tessick sends it as `client_secret_basic`, or `client_secret_post` if that's all the provider offers. PKCE (S256) is always used.
+
+**In the SSO tab,** enter:
+- **Tessick's address** and the **issuer URL**. **Check provider** reads the provider's discovery document.
+- **Client ID and secret.** The secret is stored encrypted, so it needs `SECRETS_KEY`.
+- **Who can sign in:**
+  - **New accounts:** someone signing in for the first time gets an account with the role you choose (any but an admin role), unless you turn that off.
+  - **Allowed email domains,** if any.
+  - **Existing accounts** are linked by email only when the provider marks the address verified. **Trust this provider's email addresses** links them anyway; Entra ID usually needs it, since it rarely sends `email_verified`.
+- **Password sign-in:** keep it for everyone, or only admins. Admins can always use a password, so a broken provider can't lock everyone out.
+
+Roles stay managed in Tessick; the provider only says who someone is. Provider notes:
+- **Entra ID:** the issuer is `https://login.microsoftonline.com/<tenant id>/v2.0`. Add the `email` optional claim, and tick **Trust this provider's email addresses**.
+- **Okta:** the issuer is your org (`https://<org>.okta.com`) or an authorization server (`…/oauth2/default`).
+- **Google:** the issuer is `https://accounts.google.com`. Use **Allowed email domains** to limit sign-in to your Workspace domain.
+- **Keycloak:** the issuer is `https://<host>/realms/<realm>`.
+
+A refused sign-in comes back to the sign-in page with a message saying why (for example, a domain that isn't allowed). The server's log says more (`"sso"` entries), without tokens. Sign-out ends Tessick's sign-in, not the provider's.
+
 ## Health and logs
 
 - **API docs:** `/docs` (Swagger UI) and `/docs/json` (the OpenAPI spec) need no sign-in. They describe the API, not your data; "Try it out" still needs a sign-in or API token.
@@ -134,5 +160,6 @@ To move a TestLink 1.9 database into Tessick, keeping its ids, API keys and hist
 - `TESSICK_DEMO` not set: demo mode's admin password is public, and in a public demo everything is.
 - HTTPS in front, with `TRUST_PROXY=true`.
 - Change the first admin's password at first sign-in. Tessick asks for it when it generated the password.
+- With single sign-on, register only the exact redirect URI at the provider, and leave **Trust this provider's email addresses** off unless people can't change their own email there.
 - PostgreSQL reachable only from Tessick, not from the internet.
 - Regular database backups, restored at least once to check they work.

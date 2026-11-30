@@ -78,8 +78,8 @@ apps/server/       Fastify API (TypeScript, ESM). Entry src/server.ts (createSer
                    testPlanCases (spec tree, plan membership, Execute queue), customFields, caseSearch, ingestion (import),
                    exports, results (one result), batchExecution (CI results as JSON), junitResults (CI results as JUnit XML),
                    bulkChanges (many cases in one call), webhooks, reports, reportEmail, emailAdmin, apiTokens, evidence,
-                   instance (what the sign-in page reads first).
-  src/services/    Logic shared by routes: adminGuard, caseFilterService, reportService, reportEmailService, mailer,
+                   instance (what the sign-in page reads first), sso (single sign-on and its settings).
+  src/services/    Logic shared by routes: sso (single sign-on: settings, discovery, matching users), adminGuard, caseFilterService, reportService, reportEmailService, mailer,
                    rateLimits, loginThrottle, resultValidation, resultOverwrite, stepValidation, secrets,
                    batchResults (recording a CI batch, JSON or JUnit), runByName (CI's run per build),
                    webhooks (the delivery worker), webhookEvents (what each event sends), webhookTargets (address rules),
@@ -189,6 +189,13 @@ docs/              changelog.md, api_roadmap.md, user_guide.md, api_getting_star
 - Passwords are PBKDF2-SHA512 at 210,000 iterations (`hashPassword` in `user.repository.ts`, stored as `pbkdf2_sha512$<iterations>$<salt>$<key>`). Older hashes are upgraded when their user signs in. An unknown username still costs a password check, so timing doesn't reveal accounts.
 - Sign-out, a password change (which needs the current password), an admin's password reset, and disabling a user all end sessions.
 
+**Single sign-on** (OpenID Connect; `services/sso.ts`, `routes/sso.ts`, Admin Panel → SSO; decided with Elliot, 2026-11-30):
+- **Set up in the Admin Panel** (SYSTEM_ADMIN), kept in `system_settings` (`sso_*`), the client secret encrypted with `SECRETS_KEY`; one provider. Uses `openid-client` (MIT).
+- **The flow:** the sign-in page's button links to `GET /auth/oidc/start` (a link, since CSP `form-action 'self'` would block a form's redirect). The `/callback` checks the ID token (PKCE, state and nonce in the signed `tessick_oidc` cookie), then starts the same session cookie as a password sign-in. A refusal redirects to `/?sso_error=CODE`, which `LoginPage` explains.
+- **Who it is:** `(issuer, sub)` in `user_identities`. Else the account with that email, only if `email_verified` or the admin trusts the provider's addresses. Else a new account with the default role (never an admin role), unless turned off. Allowed email domains apply every time.
+- **Roles stay in Tessick;** no group mapping. Passwords still work, or only for admins (`403 PASSWORD_SIGN_IN_OFF`, after the password is checked). SSO-made accounts have no password (`!sso`; `has_password` on `GET /auth/me`). Sign-out is Tessick's only.
+- **Tests** use `tests/fakeOidcProvider.ts`, a provider on 127.0.0.1 (plain http is allowed only for loopback issuers).
+
 **Lockouts:**
 - 20 wrong passwords lock an account for 15 minutes; an admin can Unlock it.
 - 50 failures from one address in 15 minutes block that address.
@@ -291,7 +298,7 @@ docs/              changelog.md, api_roadmap.md, user_guide.md, api_getting_star
   - A rejected save remounts the input so it shows the stored value again.
 - **UI patterns:**
   - Warnings and confirmations use the amber banner; deletes use the two-step warn-then-"Delete Anyway" flow.
-  - Toggles are colored squares or pills, as in `CustomFieldEditor` and the permission grids. Only the email settings and schedule forms use native checkboxes.
+  - Toggles are colored squares or pills, as in `CustomFieldEditor` and the permission grids. Only the email and SSO settings and schedule forms use native checkboxes.
   - The app starts in Spec mode.
 - **Hotkeys** (`useHotkeyEngine`):
   - `j`/`k` move, `/` focuses search, `[`/`]` collapse and expand every suite in the tree (as the filter panel's Collapse all / Expand all).

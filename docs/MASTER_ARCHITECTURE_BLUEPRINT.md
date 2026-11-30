@@ -109,7 +109,7 @@ See [RFC 02](./rfc_02_ux_density_and_hotkeys.md). In brief:
 See [RFC 04](./rfc_04_rbac_security_matrix.md). In brief:
 - **Permissions:** 20 permission keys and six built-in, editable role templates (Admin, Test Lead, Tester, Automation Service, Viewer, No Access).
 - **Evaluation:** per project. A project role replaces the global role there, and overrides have the final say. Admin changes are guarded against escalation and against removing the last admin.
-- **Sign-ins:** server-side sessions (8 hours idle, 7 days at most), an HttpOnly cookie for the web app, account lockout and per-address limits.
+- **Sign-ins:** server-side sessions (8 hours idle, 7 days at most), an HttpOnly cookie for the web app, account lockout and per-address limits. Single sign-on through an OpenID Connect provider, set up in the Admin Panel ([RFC 04 §4.1](./rfc_04_rbac_security_matrix.md)).
 - **API tokens:** `tk_ci_...`, shown once, stored as a SHA-256 digest, bound to one project, and capped by the issuer's current permissions.
 - **Audit log:** append-only, with the real client address and User-Agent.
 

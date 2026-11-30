@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { EmailSettingsPanel } from "./EmailSettingsPanel";
+import { SsoSettingsPanel } from "./SsoSettingsPanel";
 import { WebhooksPanel } from "./WebhooksPanel";
 import { UserProfile } from "./AuthModal";
 import { authHeaders, jsonHeaders } from "../utils/session";
@@ -24,6 +25,8 @@ interface UserItem extends UserProfile {
   overrides: PermissionOverride[];
   /** Their TestLink API key (for the TestLink-compatible API), if they have one. */
   testlink_key?: { key_prefix: string; created_at: string; last_used_at: string | null } | null;
+  /** They have signed in with single sign-on. */
+  sso_linked?: boolean;
   created_at: string;
 }
 
@@ -174,7 +177,7 @@ export function AdminPanelModal({
   onCustomFieldsChanged,
 }: AdminPanelModalProps) {
   const [activeTab, setActiveTab] = useState<
-    "ROSTER" | "MATRIX" | "TEMPLATES" | "CUSTOM_FIELDS" | "API_TOKENS" | "WEBHOOKS" | "EMAIL" | "AUDIT"
+    "ROSTER" | "MATRIX" | "TEMPLATES" | "CUSTOM_FIELDS" | "API_TOKENS" | "WEBHOOKS" | "EMAIL" | "SSO" | "AUDIT"
   >("ROSTER");
   // Each part of the panel needs its own permission; SYSTEM_ADMIN has them all.
   const myPermissions = currentUser?.permissions || [];
@@ -188,7 +191,7 @@ export function AdminPanelModal({
     ...(canManageFields ? (["CUSTOM_FIELDS"] as const) : []),
     ...(canManageTokens ? (["API_TOKENS"] as const) : []),
     ...(canManageWebhooks ? (["WEBHOOKS"] as const) : []),
-    ...(isSystemAdmin ? (["EMAIL"] as const) : []),
+    ...(isSystemAdmin ? (["EMAIL", "SSO"] as const) : []),
     ...(canManageUsers ? (["AUDIT"] as const) : []),
   ];
   const [users, setUsers] = useState<UserItem[]>([]);
@@ -1327,6 +1330,22 @@ export function AdminPanelModal({
               ✉ Email
             </button>
           )}
+          {isSystemAdmin && (
+            <button
+              onClick={() => setActiveTab("SSO")}
+              style={{
+                padding: "10px 16px",
+                backgroundColor: "transparent",
+                border: "none",
+                borderBottom: activeTab === "SSO" ? "2px solid #38bdf8" : "none",
+                color: activeTab === "SSO" ? "#38bdf8" : "#94a3b8",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              🔐 SSO
+            </button>
+          )}
           {canManageUsers && (
             <button
               onClick={() => setActiveTab("AUDIT")}
@@ -1380,6 +1399,7 @@ export function AdminPanelModal({
         )}
 
         {activeTab === "EMAIL" && <EmailSettingsPanel />}
+        {activeTab === "SSO" && <SsoSettingsPanel roles={roles.map((r) => r.name)} />}
         {activeTab === "WEBHOOKS" && <WebhooksPanel projects={projects} />}
 
         {/* TAB 1: USER ROSTER & ADD USER */}
@@ -1723,6 +1743,11 @@ export function AdminPanelModal({
                             style={{ color: "#93c5fd", fontWeight: 600, marginLeft: "6px" }}
                           >
                             🔑 TL KEY
+                          </span>
+                        )}
+                        {u.sso_linked && (
+                          <span title="Has signed in with single sign-on" style={{ color: "#c4b5fd", fontWeight: 600, marginLeft: "6px" }}>
+                            🔐 SSO
                           </span>
                         )}
                       </td>

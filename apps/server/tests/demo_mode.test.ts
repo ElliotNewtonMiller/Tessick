@@ -83,7 +83,7 @@ describe('A server in demo mode', () => {
       expect(first.demoProject!.ciToken).toMatch(/^tk_ci_/);
 
       // The sign-in page's information needs no sign-in; the demo password works.
-      expect(await instance(first.app)).toEqual({ demo: { username: 'admin', password: DEMO_ADMIN_PASSWORD, public: false } });
+      expect(await instance(first.app)).toEqual({ demo: { username: 'admin', password: DEMO_ADMIN_PASSWORD, public: false }, sso: null });
       const token = await login(first.app, DEMO_ADMIN_PASSWORD);
 
       // The project, as the report demo script makes it: 12 cases in one plan, 8 runs with results.
@@ -119,7 +119,7 @@ describe('A server in demo mode', () => {
       const second = await createServer(undefined, { db });
       expect(second.demoProject).toBeNull();
       expect(await demoProjects(db)).toHaveLength(0);
-      expect(await instance(second.app)).toEqual({ demo: { username: 'admin', password: DEMO_ADMIN_PASSWORD, public: false } });
+      expect(await instance(second.app)).toEqual({ demo: { username: 'admin', password: DEMO_ADMIN_PASSWORD, public: false }, sso: null });
       await second.app.close();
     } finally {
       await db.destroy();
@@ -131,7 +131,7 @@ describe('A server in demo mode', () => {
     process.env.ADMIN_PASSWORD = 'Correct-Horse-Battery-1';
     const { app, db, demoProject } = await createServer();
     try {
-      expect(await instance(app)).toEqual({ demo: { username: 'admin', password: null, public: false } });
+      expect(await instance(app)).toEqual({ demo: { username: 'admin', password: null, public: false }, sso: null });
       expect(demoProject).toMatchObject({ projectName: 'Report Demo' });
       await login(app, 'Correct-Horse-Battery-1');
     } finally {
@@ -146,7 +146,7 @@ describe('A server in demo mode', () => {
     try {
       const first = await createServer(undefined, { db });
       expect(first.demoProject).toMatchObject({ projectName: 'Report Demo' });
-      expect(await instance(first.app)).toEqual({ demo: { username: PUBLIC_DEMO_USERNAME, password: PUBLIC_DEMO_PASSWORD, public: true } });
+      expect(await instance(first.app)).toEqual({ demo: { username: PUBLIC_DEMO_USERNAME, password: PUBLIC_DEMO_PASSWORD, public: true }, sso: null });
 
       // The admin's password isn't the well-known one.
       expect((await signIn(first.app, 'admin', DEMO_ADMIN_PASSWORD)).statusCode).toBe(401);
@@ -215,7 +215,7 @@ describe('A server in demo mode', () => {
   it('is off by default: no demo sign-in and no demo project', async () => {
     const { app, db, demoProject } = await createServer();
     try {
-      expect(await instance(app)).toEqual({ demo: null });
+      expect(await instance(app)).toEqual({ demo: null, sso: null });
       expect(demoProject).toBeNull();
       expect(await demoProjects(db)).toHaveLength(0);
     } finally {

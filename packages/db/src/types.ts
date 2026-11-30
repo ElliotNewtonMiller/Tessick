@@ -333,6 +333,7 @@ export interface Database {
   report_schedules: ReportSchedulesTable;
   last_email: LastEmailTable;
   sessions: SessionsTable;
+  user_identities: UserIdentitiesTable;
   webhooks: WebhooksTable;
   webhook_deliveries: WebhookDeliveriesTable;
   idempotency_keys: IdempotencyKeysTable;
@@ -471,6 +472,17 @@ export interface SessionsTable {
   created_at: string;
   expires_at: string;
   revoked_at: string | null;
+}
+
+/** A single sign-on identity: the provider's id for a person, and which user it is (migration 019). */
+export interface UserIdentitiesTable {
+  id: string;
+  user_id: string;
+  issuer: string;
+  subject: string;
+  email: string | null;
+  created_at: string;
+  last_sign_in_at: string;
 }
 
 /** A project's webhook (migration 010). `events` is a JSON list; `secret` is encrypted. */

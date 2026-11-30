@@ -41,7 +41,7 @@ export const loginSchema = {
         user: { $ref: 'User#' },
       },
     },
-    ...errors(400, [401, 'Wrong username or password, or the account is disabled'], [403, 'Cookie sign-in without the X-Tessick-Client header (`CSRF_HEADER_MISSING`)'], [429, 'Account locked (`ACCOUNT_LOCKED`) or too many failures from this address (`TOO_MANY_ATTEMPTS`)']),
+    ...errors(400, [401, 'Wrong username or password, or the account is disabled'], [403, 'Cookie sign-in without the X-Tessick-Client header (`CSRF_HEADER_MISSING`), or a right password when single sign-on allows passwords only for admins (`PASSWORD_SIGN_IN_OFF`, with `sso_label`)'], [429, 'Account locked (`ACCOUNT_LOCKED`) or too many failures from this address (`TOO_MANY_ATTEMPTS`)']),
   },
 };
 

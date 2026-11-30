@@ -17,6 +17,8 @@ import { registerBulkChangeRoutes } from './routes/bulkChanges.js';
 import { registerWebhookRoutes } from './routes/webhooks.js';
 import { registerResultRoutes } from './routes/results.js';
 import { registerAuthRoutes } from './routes/auth.js';
+import { registerSsoRoutes } from './routes/sso.js';
+import { loadSsoSettings, ssoReady } from './services/sso.js';
 import { registerAdminRoutes } from './routes/admin.js';
 import { registerTestPlanCaseRoutes } from './routes/testPlanCases.js';
 import { registerProjectRoutes } from './routes/projects.js';
@@ -225,6 +227,7 @@ export async function createServer(
   await registerBulkChangeRoutes(app, db, jwtSecret);
   await registerWebhookRoutes(app, db, jwtSecret);
   await registerAuthRoutes(app, db, jwtSecret, { publicDemoUserId });
+  await registerSsoRoutes(app, db, jwtSecret);
   await registerAdminRoutes(app, db, jwtSecret);
   await registerTestPlanCaseRoutes(app, db, jwtSecret);
   await registerProjectRoutes(app, db, jwtSecret);
@@ -252,7 +255,10 @@ export async function createServer(
       : demo
         ? { username: 'admin', password: process.env.ADMIN_PASSWORD ? null : DEMO_ADMIN_PASSWORD, public: false }
         : null;
-  registerInstanceRoute(app, demoSignIn);
+  registerInstanceRoute(app, demoSignIn, async () => {
+    const sso = await loadSsoSettings(db);
+    return ssoReady(sso) ? { label: sso.label } : null;
+  });
 
   // Dave's TestLink REST API, answered as TestLink does, under /lib/api/rest/{v1,v2,custom} (testlinkCompat/).
   await registerTestLinkCompat(app, db);

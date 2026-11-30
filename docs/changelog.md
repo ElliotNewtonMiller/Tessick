@@ -4770,3 +4770,53 @@ The dev server was then restarted and Storefront reloaded, so the clips start cl
 
 `docs/MASTER_ARCHITECTURE_BLUEPRINT.md` still said attachments and storage weren't built, from before evidence existed. Now: evidence (and where its files are kept) in the diagram, §5 and the requirements matrix; the TestLink-compatible API and database migration in the diagram and §5; TestLink test plan imports; Teams cards for webhooks; every version readable; 20 permission keys, not 19; and "not built" is now the retention purge and malware scanning of evidence. Found while listing what Tessick doesn't do yet; Elliot asked for the fix.
 
+## Single sign-on with OpenID Connect (2026-11-30)
+
+**What changed:**
+- **Signing in through an identity provider** (Entra ID, Okta, Google, Keycloak, Authentik, …):
+  - **The sign-in page** shows **Sign in with {label}**, a link to `GET /api/v1/auth/oidc/start`. That route discovers the provider and redirects there with PKCE, `state` and `nonce`, kept in a signed, 10-minute `tessick_oidc` cookie (SameSite=Lax, path `/api/v1/auth/oidc`).
+  - **`/callback`** checks the code and ID token with `openid-client`, then finds the person by `(issuer, sub)` in the new `user_identities` table (migration 019). Else it links the account with their email, only if the provider says `email_verified` or the admin trusts its addresses. Else it makes an account with the default role.
+  - **Sign-in:** the same server-side session cookie as a password sign-in.
+  - **Refusals** (a disabled account, a domain that isn't allowed, no account with creating off, an unverified email matching another account, a failed check, the provider saying no) go back to `/?sso_error=CODE`, which the sign-in page explains.
+- **Admin Panel → 🔐 SSO** (SYSTEM_ADMIN), like Email:
+  - **The provider:** Tessick's address with the redirect URI to copy, issuer, button label, client ID, and secret (encrypted with `SECRETS_KEY`). **Check provider** reads the discovery document.
+  - **Who can sign in:** create accounts and their role (never an admin role), allowed email domains, trusting the provider's emails, and password sign-in for everyone or admins only.
+  - **Routes:** `GET`/`PUT /admin/sso-settings`, `POST /admin/sso-settings/test`.
+- **Password sign-in for admins only:** `POST /auth/login` answers `403 PASSWORD_SIGN_IN_OFF` (with `sso_label`) after a correct password for anyone without `SYSTEM_ADMIN`.
+- **Accounts made by SSO** have no password (`!sso`). `GET /auth/me` adds `has_password`, and My Account says so. The User Roster shows **🔐 SSO** on users who have signed in this way (`sso_linked`).
+- **`GET /instance`** adds `sso: { label } | null`.
+- **Audit rows:** `SSO_ACCOUNT_LINKED`, `SSO_SETTINGS_CHANGED`, and `USER_CREATED` with `via: "sso"`, all in the Security Audit Log.
+- **Dependency:** `openid-client` 6.9.1 (MIT, with `oauth4webapi` and `jose`, both MIT).
+
+**Why:** companies expect test tools to sign in through their identity provider, and TestLink teams will ask. Decided with Elliot: OpenID Connect first (no LDAP or SAML yet); make accounts on first sign-in with a chosen role, optionally by domain; roles stay in Tessick (no group mapping); set up in the Admin Panel.
+
+**Defaults chosen in the plan:**
+- Passwords keep working unless limited to admins, and admins always may.
+- One provider.
+- Sign-out ends only Tessick's session.
+- The default role can't be an admin role.
+- **A change from the plan:** no `SSO_SIGN_IN` audit row for each sign-in. Password sign-ins write none either, and it would flood the Security Audit Log; `user_identities.last_sign_in_at` records the latest.
+
+**Tests:** `sso.test.ts`, against `tests/fakeOidcProvider.ts` (a provider on 127.0.0.1 signing RS256 ID tokens with Node's crypto):
+- **Issuer addresses:** https only; plain http only for loopback.
+- **Turned off:** no button, and start refuses.
+- **The full flow:** a new account with the default role and a unique username, and the same account next time; SSO accounts have no password; audit rows; `sso_linked`.
+- **Linking an existing account:** refused without a verified email, allowed with it or with a trusted provider.
+- **Refusals:** a domain that isn't allowed, no email, a disabled account, creating off.
+- **A broken flow:** no flow cookie, a forged one, a wrong nonce, another issuer, a provider error; none of them made an account.
+- **Password sign-in for admins only:** a wrong password is still 401, a right one gets 403, and admin gets in.
+- **Settings:** SYSTEM_ADMIN only; the secret encrypted and never returned; the essentials needed to turn SSO on; no admin default role; an http issuer refused.
+- **Check provider:** both outcomes.
+
+The OpenAPI test now accepts a 302 as the success answer for the two SSO redirect routes. `app.smoke.test.tsx`: the button, and an `sso_error` message taken off the address.
+
+**Verified live** (the agent's tab at `127.0.0.1:3000`, the fake provider on 127.0.0.1:3009):
+- set up SSO in the new tab, with Check provider and Save;
+- signed out; the button showed;
+- signed in through the provider as a new Viewer `jane`, and My Account said she has no password;
+- a disallowed domain came back with its message;
+- `pat`'s correct password was refused with the hint, while admin signed in;
+- the roster showed 🔐 SSO on `jane`.
+
+The live check caught one bug: `?sso_error` was read and cleared inside a state initializer, which React's StrictMode runs twice, so no message showed. It's now cleared in an effect.
+
