@@ -1,6 +1,6 @@
 # Master Architecture Blueprint: Tessick
 
-**Document Status:** Overview of the architecture, updated 2026-10-11 to match what's built
+**Document Status:** Overview of the architecture, updated 2026-11-30 to match what's built
 **Date:** September 8, 2026
 **Synthesized From:**
 - [`00_requirements_alignment.md`](./00_requirements_alignment.md)
@@ -27,7 +27,7 @@ Tessick is a self-hosted test management and execution platform that replaces Te
                                                   v
 +---------------------------------------------------------------------------------------------------+
 |                                   API SERVER (Fastify, apps/server)                               |
-|  One process: REST API (/api/v1), MCP endpoint (/mcp), and the built web app                     |
+|  One process: REST API (/api/v1), MCP (/mcp), TestLink-compatible API, and the web app            |
 |  Auth: server-side sessions | project-bound API tokens (tk_ci_...) | per-project permissions      |
 |  Problem-details errors | rate limits | JSON request log | /api/v1/health | scheduled report email |
 |  +-------------------------------------+       +-----------------------------------------------+  |
@@ -41,7 +41,7 @@ Tessick is a self-hosted test management and execution platform that replaces Te
 +---------------------------------------------------------------------------------------------------+
 |                    PostgreSQL (production)  |  PGlite, in-memory (development and tests)          |
 |  Tracked migrations | FK rules | append-only audit triggers | version pinning per plan             |
-|  Attachments / out-of-band storage (IStorageProvider): not built                                  |
+|  Evidence files: on disk or S3-compatible storage (src/storage), beside the database              |
 +---------------------------------------------------------------------------------------------------+
 ```
 
@@ -52,7 +52,7 @@ Tessick is a self-hosted test management and execution platform that replaces Te
 Details and diagrams are in [RFC 01 §7](./rfc_01_domain_model.md). In brief:
 - **Test case versions:**
   - DRAFT → APPROVED → DEPRECATED, and Restore goes back to APPROVED.
-  - Editing an approved case creates a new DRAFT version.
+  - Editing an approved case creates a new DRAFT version. Every version stays readable (Spec mode's version menu, MCP).
   - Approving re-pins ACTIVE plans to the new version. Only approved cases can join plans (unless `allow_draft_plan_linking` is on).
 - **Test plans:** ACTIVE, LOCKED or ARCHIVED.
 - **Test runs:** OPEN or CLOSED, closing themselves the first time every case has a result.
@@ -93,19 +93,21 @@ See [RFC 02](./rfc_02_ux_density_and_hotkeys.md). In brief:
 ## 5. API, CI Results & Import
 
 - **REST API:** under `/api/v1`. Lists and creation sit under the parent and each item has its own address (`/projects/{id}/plans`, `/plans/{id}`, `/runs/{id}/results`); `PATCH` for partial updates; 201/200/204; problem-details errors. The conventions, route map and error codes are in [RFC 03 §1-4](./rfc_03_api_and_xml_contracts.md). The OpenAPI spec (`/docs/json`) and a docs page with "Try it out" (`/docs`) cover every route ([api_roadmap.md](./api_roadmap.md) step 3).
-- **Webhooks:** a project's events sent as they happen, signed JSON or Slack-style, from an outbox with retries ([RFC 03 §7.3](./rfc_03_api_and_xml_contracts.md)).
+- **Webhooks:** a project's events sent as they happen, as signed JSON, Slack-style messages or Teams cards, from an outbox with retries ([RFC 03 §7.3](./rfc_03_api_and_xml_contracts.md)).
 - **Reports and MCP:** a catalog-driven reports API and an MCP endpoint for agents (reading, and changing cases, plans and results as the caller, with agent-made cases as DRAFTs) ([reports_api_and_mcp.md](./reports_api_and_mcp.md)).
 - **CI results:** `POST /api/v1/runs/{runId}/results/batch`, up to 5,000 results per request in one transaction, with an all-or-nothing option; or a JUnit XML file to `/results/junit` (up to 20,000 tests). Both also go into a run by name, created if needed (`POST /api/v1/plans/{planId}/results/batch|junit?run_name=`) ([RFC 03 §3](./rfc_03_api_and_xml_contracts.md)).
-- **Import:** dry run then execute, with interactive custom-field mapping and duplicate handling, up to 50 MB per file ([RFC 03 §6](./rfc_03_api_and_xml_contracts.md)).
+- **Import:** dry run then execute, with interactive custom-field mapping and duplicate handling, up to 50 MB per file; also TestLink's test plan export, as a plan of cases already in the project ([RFC 03 §6](./rfc_03_api_and_xml_contracts.md)).
 - **Export:** suite and case definitions, or a run's results, as JSON or CSV.
-- **Not built:** attachments and storage, and the retention purge ([RFC 03 §5](./rfc_03_api_and_xml_contracts.md)).
+- **Evidence:** screenshots, videos, logs and Playwright traces per executed case, from the web app, the API (including CI batches, upload links and JUnit attachments) and MCP. Files are recognised by their contents and stored on disk or in S3-compatible storage ([RFC 03 §5](./rfc_03_api_and_xml_contracts.md)).
+- **TestLink:** a TestLink-compatible REST API for existing TestLink clients and scripts, and a migration from TestLink's database that keeps its ids ([RFC 03 §7.4](./rfc_03_api_and_xml_contracts.md), [testlink_compat_api.md](./testlink_compat_api.md)).
+- **Not built:** the retention purge, and malware scanning of evidence ([RFC 03 §5](./rfc_03_api_and_xml_contracts.md)).
 
 ---
 
 ## 6. Permissions, Security & Audit
 
 See [RFC 04](./rfc_04_rbac_security_matrix.md). In brief:
-- **Permissions:** 19 permission keys and six built-in, editable role templates (Admin, Test Lead, Tester, Automation Service, Viewer, No Access).
+- **Permissions:** 20 permission keys and six built-in, editable role templates (Admin, Test Lead, Tester, Automation Service, Viewer, No Access).
 - **Evaluation:** per project. A project role replaces the global role there, and overrides have the final say. Admin changes are guarded against escalation and against removing the last admin.
 - **Sign-ins:** server-side sessions (8 hours idle, 7 days at most), an HttpOnly cookie for the web app, account lockout and per-address limits.
 - **API tokens:** `tk_ci_...`, shown once, stored as a SHA-256 digest, bound to one project, and capped by the issuer's current permissions.
@@ -118,7 +120,7 @@ See [RFC 04](./rfc_04_rbac_security_matrix.md). In brief:
 | # | Requirement | Rule | Where | Status |
 | :--- | :--- | :--- | :--- | :--- |
 | 1 | **Data retention** | Results purged after a configurable period (default 365 days). | RFC 01 §2.5 | Not built: results are kept forever. |
-| 2 | **Attachments** | Out-of-band storage via `IStorageProvider` (local disk / S3). | RFC 03 §5 | Not built. |
+| 2 | **Attachments** | Out-of-band storage via a storage provider (local disk / S3). | RFC 03 §5 | Built as evidence (`StorageProvider`, `apps/server/src/storage/`); no malware scanning. |
 | 3 | **Audit retention** | Append-only; no automatic deletion; triggers block UPDATE and DELETE. | RFC 04 §5 | Built and tested (`MUTATION_DENIED`). |
 | 4 | **Suite mutability** | The suite tree can change without affecting past results. | RFC 01 §2.2 | Built. |
 | 5 | **Version pinning** | Plans pin case versions; editing a case doesn't change past results. Custom field values are not frozen (decided). | RFC 01 §2.3 | Built and tested. |

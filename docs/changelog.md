@@ -4766,3 +4766,7 @@ The dev server was then restarted and Storefront reloaded, so the clips start cl
 
 **Verified live** (the agent's tab at `127.0.0.1:3000`, the dev server in public demo mode): signed in as `demo`, the banner shows under the header.
 
+## The architecture blueprint caught up (2026-11-30)
+
+`docs/MASTER_ARCHITECTURE_BLUEPRINT.md` still said attachments and storage weren't built, from before evidence existed. Now: evidence (and where its files are kept) in the diagram, §5 and the requirements matrix; the TestLink-compatible API and database migration in the diagram and §5; TestLink test plan imports; Teams cards for webhooks; every version readable; 20 permission keys, not 19; and "not built" is now the retention purge and malware scanning of evidence. Found while listing what Tessick doesn't do yet; Elliot asked for the fix.
+
