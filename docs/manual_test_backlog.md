@@ -173,7 +173,7 @@ In Admin Panel → API Tokens → New Token:
 ## The README's GIF and screenshots; the social preview (2026-11-23)
 
 - [ ] After the next push, open the repo on GitHub: the GIF plays under the first line, and the two screenshots sit side by side under the feature list, in light and dark themes.
-- [ ] Upload `branding/tessick-social-preview-logo.png` in the repo's **Settings → General → Social preview**, then check a shared link shows it.
+- [x] Upload `branding/tessick-social-preview-logo.png` in the repo's **Settings → General → Social preview**: done (GitHub reports a custom preview, checked 2026-12-01). Check a shared link shows it.
 
 **Already checked by the agent:** the GIF (from `clip1_processed.mp4`: 960 × 545, 15 fps, 3.8 MB, under GitHub's 10 MB limit) by looking at frames from it; that every image path in the README exists; that `git` ignores the `.xcf`. Not checked: how GitHub draws the README, until it's pushed.
 
@@ -273,10 +273,10 @@ In this order, so the GIFs, videos and website all show the final logo:
   - [x] **Say "publish"**: done (2026-11-27). the agent creates the public repo `ElliotNewtonMiller/tessick-site`, pushes it, turns on GitHub Pages with the domain, and pushes Tessick's README link to the site.
   - [x] **Set the domain's DNS records** (done 2026-11-28; HTTPS is on) at your registrar (they're in the site's `README.md` under Publishing): four `A` and four `AAAA` records for `tessick.com`, and a `CNAME` for `www`. Remove any parking or forwarding records the registrar put there. Then wait for GitHub to issue the certificate (minutes to a day), and tick **Enforce HTTPS** in the site repo's **Settings → Pages** (or ask the agent).
   - [ ] **Look over the copy** on all three pages: it's checked against the docs, but the voice should be yours.
-- [ ] **With the website, on the GitHub repository** (its ⚙ next to About):
-  - [ ] the website link (the agent can set it with `gh` once the site is live);
-  - [ ] topics, e.g. `testlink`, `test-management`, `test-case-management`, `qa`, `self-hosted`, `mcp` (none set yet);
-  - [ ] the social preview image: upload `branding/tessick-social-preview-logo.png` in **Settings → General → Social preview**;
+- [x] **With the website, on the GitHub repository** (its ⚙ next to About):
+  - [x] the website link: done (2026-12-01, `https://tessick.com`, set by the agent with `gh`);
+  - [x] topics: done (2026-12-01): `test-management`, `test-case-management`, `testlink`, `testlink-alternative`, `testrail-alternative`, `self-hosted`, `qa`, `quality-assurance`, `test-automation`, `junit`, `mcp`, `typescript`, `postgresql`;
+  - [x] the social preview image: done;
   - [x] the description: done ("Self-hosted, open-source test case management: a modern replacement for TestLink").
 - [ ] **Getting it in front of TestLink users**, once the site is live (the checklist is in the site's `README.md`): list Tessick on AlternativeTo as an alternative to TestLink and TestRail; post on Show HN, r/QualityAssurance, r/softwaretesting, r/selfhosted and Ministry of Testing's forum, each saying it's yours; awesome-selfhosted once Tessick meets its rule on release age; an article such as "Moving off TestLink" linking to the site's `/testlink/` page; and submit the sitemap to Google Search Console and Bing Webmaster Tools.
 - [ ] **Optional:** the README's first line calls Tessick "faster" than TestLink. Keep it if you can show it (in the GIF, say), or drop the word.

@@ -9,7 +9,9 @@ Tessick is an open-source, self-hosted test case management app: a faster, more 
 
 <img src="docs/media/tessick-keyboard-execution.gif" alt="Executing a test run from the keyboard: each key records a verdict and moves to the next case, and a failure takes a note">
 
-Website: **[tessick.com](https://tessick.com)**, with short videos of each feature.
+Website: **[tessick.com](https://tessick.com)**, with short videos of each feature. **Try it online** at [demo.tessick.com](https://demo.tessick.com), nothing to install.
+
+Bug reports, questions and ideas are welcome as [issues](https://github.com/ElliotNewtonMiller/Tessick/issues).
 
 **Coming from TestLink?** [Moving from TestLink](docs/migrating_from_testlink.md) takes your test cases across with TestLink's own XML export, or your whole database with its history, users and API keys. Scripts written for TestLink's REST API keep working with only the address changed.
 
@@ -17,10 +19,12 @@ Website: **[tessick.com](https://tessick.com)**, with short videos of each featu
 - **Execution**: test plans and test runs, with a keyboard-driven queue (`j`/`k` to move, `p`/`f`/`b`/`s` to record a verdict). CI systems send their JUnit XML reports, or results as JSON, through the API.
 - **Reports**: run summaries compared with the previous run, plan trends, flaky and slow tests, case history and breakdowns. They're available in the app, over the REST API, by email and over MCP for AI agents.
 - **Evidence**: screenshots, videos, logs and Playwright traces on each executed case. Paste or drop them in the app, or send them from CI (with the results, or the files a JUnit report attaches) or from an AI agent. Files are recognised by their contents and served safely, from disk or S3-compatible storage.
+- **Issue links**: link a failed case to its bug in Jira, GitHub, GitLab, Azure DevOps or any other tracker, and **File a bug** opens the tracker's new-issue page with the case, its steps and your notes filled in. Linked bugs show in reports and case history.
 - **Webhooks**: a project's events (a run finishing, tests failing, cases to review, imports) go to Slack, CI or your own code as they happen, signed, with retries.
 - **AI agents**: over MCP, an agent can also write test cases (as drafts for a person to approve, or for the agent to approve if its token allows), change many cases at once, manage plans and record results, with only the permissions its token has.
 - **Import and export**: TestLink XML, JUnit XML, TestRail CSV, CSV and JSON.
 - **Access control**: roles you can edit, per-project roles and overrides, and project-scoped API tokens for CI.
+- **Single sign-on**: sign in through your identity provider (Entra ID, Okta, Google, Keycloak, or any OpenID Connect provider), with accounts made on first sign-in.
 
 <table>
   <tr>
@@ -35,7 +39,9 @@ Website: **[tessick.com](https://tessick.com)**, with short videos of each featu
 
 ## Try it in a minute
 
-With Docker, and nothing to configure:
+**Online:** [demo.tessick.com](https://demo.tessick.com). Sign in with the shared demo account the sign-in page shows. It's public and reset every night, so don't put anything real in it.
+
+**On your machine,** with Docker and nothing to configure:
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/ElliotNewtonMiller/Tessick/main/docker-compose.demo.yml

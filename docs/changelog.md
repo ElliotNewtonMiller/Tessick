@@ -4857,3 +4857,16 @@ The live check caught one bug: `?sso_error` was read and cleared inside a state 
 - the Reports run summary showed both chips on DEMO-2's failure, and its case history showed them on the right result.
 
 The live check led to one change: the tracker form's preview said "url is required" before anything was typed; it now asks to fill in the fields, and names fields by their labels.
+
+## The GitHub repo's front page (2026-12-01)
+
+**What:**
+- **On GitHub:** the repository's website link is now https://tessick.com, and it has topics (`test-management`, `test-case-management`, `testlink`, `testlink-alternative`, `testrail-alternative`, `self-hosted`, `qa`, `quality-assurance`, `test-automation`, `junit`, `mcp`, `typescript`, `postgresql`), set with `gh repo edit`.
+- **The README:**
+  - links the online demo at demo.tessick.com next to the website, and offers it first under "Try it in a minute", before Docker;
+  - says near the top that bug reports, questions and ideas are welcome as issues (the note that pull requests aren't accepted stays at the end);
+  - lists issue links and single sign-on among the features.
+
+**Why:** step LAUNCH-4 of the launch plan, approved by Elliot. Topics are how GitHub's search and topic pages find a project. Most visitors won't run Docker to look, so the demo comes first. Early users should feel free to write, even though code contributions aren't accepted.
+
+**Checked:** `gh repo view` shows the website link and the 13 topics; demo.tessick.com answered its health check; the description and the custom social preview were already set.
